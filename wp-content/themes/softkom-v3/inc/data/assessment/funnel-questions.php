@@ -90,19 +90,13 @@ function softkom_v3_funnel_public_question_ids() {
 
     return array(
         'visibility-01',
-        'reporting-03',
         'process-01',
         'automation-01',
         'integration-01',
         'ai-01',
-        'process-03',
         'risk-01',
         'data-01',
         'reporting-02',
-        'visibility-03',
-        'automation-03',
-        'governance-01',
-        'compliance-02',
     );
 }
 
