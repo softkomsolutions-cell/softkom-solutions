@@ -332,10 +332,10 @@ function softkom_v3_process_assessment_submission() {
         'recommendations'      => $recommendations,
         'signals'              => $signals,
         'next_step' => array(
-            'title' => 'Turn these opportunities into a practical roadmap',
-            'body'  => 'Book a Solution Mapping Session with Softkom Solutions to prioritize the right first move.',
-            'label' => 'Book a Strategy Call',
-            'url'   => home_url( '/contact/' ),
+            'title' => 'Want a practical second opinion on your results?',
+            'body'  => 'Book a free 30-minute review and we will help you identify the best first move. No obligation.',
+            'label' => 'Book a Free 30-Minute Review',
+            'url'   => 'https://calendly.com/softkomsolutions/30mins',
         ),
     );
 
