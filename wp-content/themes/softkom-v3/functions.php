@@ -23,6 +23,11 @@ if ( is_readable( $softkom_leads_file ) ) {
     require_once $softkom_leads_file;
 }
 
+$softkom_home_lead_file = get_stylesheet_directory() . "/inc/data/home-lead.php";
+if (is_readable($softkom_home_lead_file)) {
+    require_once $softkom_home_lead_file;
+}
+
 $softkom_commercial_catalogue_file = get_stylesheet_directory()
     . '/inc/data/assessment/commercial-catalogue.php';
 
