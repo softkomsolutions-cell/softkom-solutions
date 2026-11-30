@@ -523,9 +523,7 @@ function softkom_v3_dequeue_bloat() {
 			wp_dequeue_script( $handle );
 			wp_deregister_script( $handle );
 		}
-		// Softkom site JS has no jQuery dependency; drop migrate on owned pages.
-		wp_dequeue_script( 'jquery-migrate' );
-		wp_deregister_script( 'jquery-migrate' );
+		// Preserve jQuery Migrate for WPForms compatibility.
 		wp_dequeue_script( 'astra-theme-js' );
 		wp_deregister_script( 'astra-theme-js' );
 
