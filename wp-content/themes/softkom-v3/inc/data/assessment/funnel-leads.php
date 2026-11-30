@@ -471,6 +471,77 @@ add_action(
     10,
     4
 );
+
+/**
+ * Notify Softkom immediately after an assessment lead is stored.
+ *
+ * Lead persistence must remain independent from email delivery. We therefore
+ * record delivery status on the lead and never block the prospect's results
+ * if the mail transport is temporarily unavailable.
+ */
+function softkom_v3_notify_assessment_lead( $lead_id, $result, $security ) {
+
+    $lead_id = (int) $lead_id;
+
+    if ( ! $lead_id || 'softkom_lead' !== get_post_type( $lead_id ) ) {
+        return;
+    }
+
+    $first_name  = (string) get_post_meta( $lead_id, '_softkom_first_name', true );
+    $last_name   = (string) get_post_meta( $lead_id, '_softkom_last_name', true );
+    $email       = (string) get_post_meta( $lead_id, '_softkom_email', true );
+    $company     = (string) get_post_meta( $lead_id, '_softkom_company', true );
+    $temperature = (string) get_post_meta( $lead_id, '_softkom_lead_temperature', true );
+    $overall     = (string) get_post_meta( $lead_id, '_softkom_score_overall_lead', true );
+    $maturity    = (string) get_post_meta( $lead_id, '_softkom_score_maturity', true );
+    $intent      = (string) get_post_meta( $lead_id, '_softkom_score_purchase_intent', true );
+
+    $name = trim( $first_name . ' ' . $last_name );
+
+    $subject = 'New Softkom assessment lead - ' . ( $company ?: ( $name ?: $email ) );
+
+    $body = "A new Business Systems & AI Readiness Assessment has been completed.\n\n"
+        . "Lead ID: {$lead_id}\n"
+        . "Name: {$name}\n"
+        . "Company: {$company}\n"
+        . "Email: {$email}\n"
+        . "Lead temperature: {$temperature}\n"
+        . "Overall lead score: {$overall}\n"
+        . "Maturity score: {$maturity}\n"
+        . "Purchase intent: {$intent}\n\n"
+        . 'Review lead: ' . admin_url( 'post.php?post=' . $lead_id . '&action=edit' ) . "\n";
+
+    $headers = array( 'Content-Type: text/plain; charset=UTF-8' );
+
+    $primary = wp_mail( 'info@softkomsolutions.com', $subject, $body, $headers );
+    $backup  = wp_mail( 'softkomsolutions@gmail.com', $subject, $body, $headers );
+    $sent    = (bool) ( $primary || $backup );
+
+    update_post_meta( $lead_id, '_softkom_assessment_notification_sent', $sent ? '1' : '0' );
+    update_post_meta( $lead_id, '_softkom_assessment_notification_primary', $primary ? '1' : '0' );
+    update_post_meta( $lead_id, '_softkom_assessment_notification_backup', $backup ? '1' : '0' );
+    update_post_meta( $lead_id, '_softkom_assessment_notification_attempted_at', current_time( 'mysql' ) );
+
+    update_option(
+        'softkom_assessment_notify_last',
+        array(
+            'lead_id'       => $lead_id,
+            'sent'          => $sent,
+            'primary_sent'  => (bool) $primary,
+            'backup_sent'   => (bool) $backup,
+            'at'            => current_time( 'mysql' ),
+        ),
+        false
+    );
+}
+
+add_action(
+    'softkom_v3_assessment_lead_stored',
+    'softkom_v3_notify_assessment_lead',
+    20,
+    3
+);
+
 /**
  * Softkom Leads admin dashboard columns.
  */
