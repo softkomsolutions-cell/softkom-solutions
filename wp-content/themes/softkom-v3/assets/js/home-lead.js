@@ -58,7 +58,7 @@
                 confirmation.appendChild(copy);
                 confirmation.appendChild(link);
 
-                trackLead('homepage_wpforms');
+                // WPForms conversion tracking is owned by the central analytics plugin.
             });
         }
 
