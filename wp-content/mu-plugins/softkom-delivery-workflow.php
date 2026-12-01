@@ -43,6 +43,13 @@ add_action('save_post_softkom_delivery',function ($id) {
     foreach (array('lead','currency','revenue','scope') as $key) {
         if ((string)($quote[$key] ?? '')!==(string)get_post_meta($id,'_softkom_delivery_'.$key,true)) { $fail('Project differs from accepted quotation. Resolve before proceeding.'); return; }
     }
+    if (in_array($next,array('client_review','completed'),true)) {
+        $milestones=get_post_meta($id,'_softkom_milestones',true);
+        if (!is_array($milestones)||!$milestones) { $fail('At least one approved milestone is required.'); return; }
+        foreach ($milestones as $milestone) {
+            if (($milestone['status'] ?? '')!=='approved') { $fail('All milestones must pass internal quality review.'); return; }
+        }
+    }
     $changed=$raw===''?add_post_meta($id,'_softkom_workflow_state',$next,true):update_post_meta($id,'_softkom_workflow_state',$next,$raw);
     if (!$changed) { $fail('Transition could not be saved. Refresh and retry.'); return; }
     add_post_meta($id,'_softkom_workflow_event',array('from'=>$state,'to'=>$next,'evidence'=>$evidence,'partner'=>$partner,'at'=>gmdate('c'),'by'=>get_current_user_id()));
