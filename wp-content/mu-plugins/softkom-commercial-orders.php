@@ -15,7 +15,7 @@ add_filter('wp_insert_post_data',function($data){
  return $data;
 });
 function softkom_order_fields(){
- return ['customer'=>'Customer reference','scope'=>'Agreed scope','price'=>'Customer price excl VAT','cost'=>'Partner cost excl VAT','commission'=>'Referral commission','other'=>'Other direct costs','deposit'=>'Required deposit excl VAT'];
+ return ['customer_user'=>'Customer WordPress user ID','customer'=>'Customer reference','scope'=>'Agreed scope','price'=>'Customer price excl VAT','cost'=>'Partner cost excl VAT','commission'=>'Referral commission','other'=>'Other direct costs','deposit'=>'Required deposit excl VAT'];
 }
 add_action('add_meta_boxes_softkom_order',function(){
  add_meta_box('sk_order_terms','Commercial terms',function($post){
@@ -51,6 +51,8 @@ add_action('save_post_softkom_order',function($id){
  if($action!=='keep'&&(!in_array($action,$allowed[$state]??[],true)||$evidence==='')) return;
  if($action==='issued'){
  if(!function_exists('softkom_ds_parse_cents')||empty($terms['customer'])||empty($terms['scope'])) return;
+ $uid=$terms['customer_user']??'';
+ if(!ctype_digit($uid)||!($user=get_user_by('id',(int)$uid))||array_values($user->roles)!==['subscriber'])return;
  $money=[];foreach(['price','cost','commission','other','deposit'] as $key){$money[$key]=softkom_ds_parse_cents($terms[$key]);if($money[$key]===null)return;}
  if($money['price']<=0||$money['deposit']>$money['price']||$money['price']<=$money['cost']+$money['commission']+$money['other'])return;
  }
@@ -85,4 +87,37 @@ add_action('save_post_softkom_order',function($id){
  }
  if($old) update_post_meta($id,'sk_order_terms',$terms,$old);
  else add_post_meta($id,'sk_order_terms',$terms,true);
+});
+
+function softkom_order_customer_access($id,$terms){
+ return is_user_logged_in() && get_post_type($id)==='softkom_order' && get_post_status($id)==='private' && is_array($terms) && (int)($terms['customer_user']??0)===get_current_user_id() && array_values(wp_get_current_user()->roles)===['subscriber'];
+}
+add_action('admin_post_softkom_quote_view',function(){
+ nocache_headers();
+ header('Cache-Control: private, no-store, max-age=0');
+ if(($_SERVER['REQUEST_METHOD']??'')!=='GET')wp_die('Method not allowed','',['response'=>405]);
+ $id=isset($_GET['id'])&&is_string($_GET['id'])?absint($_GET['id']):0;
+ $terms=get_post_meta($id,'sk_order_terms',true);
+ if(!softkom_order_customer_access($id,$terms)||!in_array($terms['state']??'',['issued','accepted','funded','allocated','delivered','closed'],true))wp_die('Quote unavailable','',['response'=>404]);
+ echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Softkom quotation</title></head><body><main style="max-width:720px;margin:40px auto;padding:20px;font-family:system-ui"><h1>Softkom quotation #'.esc_html((string)$id).'</h1>';
+ foreach(['scope'=>'Scope','price'=>'Price (ZAR excl VAT)','deposit'=>'Deposit (ZAR excl VAT)','state'=>'Status'] as $key=>$label)echo '<p><strong>'.esc_html($label).':</strong> '.esc_html($terms[$key]??'').'</p>';
+ if($terms['state']==='issued'){
+ echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="softkom_quote_accept"><input type="hidden" name="id" value="'.esc_attr((string)$id).'">';
+ wp_nonce_field('softkom_quote_accept_'.$id.'_'.hash('sha256',serialize($terms)));
+ echo '<label><input type="checkbox" name="agree" value="1" required> I accept the displayed scope, price and deposit requirement.</label><p><button type="submit">Accept quotation</button></p></form>';
+ }
+ echo '</main></body></html>';exit;
+});
+add_action('admin_post_softkom_quote_accept',function(){
+ nocache_headers();
+ if(($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_die('Method not allowed','',['response'=>405]);
+ $id=isset($_POST['id'])&&is_string($_POST['id'])?absint($_POST['id']):0;
+ $old=get_post_meta($id,'sk_order_terms',true);
+ if(!softkom_order_customer_access($id,$old)||($old['state']??'')!=='issued')wp_die('Quote unavailable','',['response'=>404]);
+ check_admin_referer('softkom_quote_accept_'.$id.'_'.hash('sha256',serialize($old)));
+ if(($_POST['agree']??'')!=='1')wp_die('Acceptance required','',['response'=>400]);
+ $new=$old;$new['state']='accepted';
+ $new['history'][]=['from'=>'issued','to'=>'accepted','evidence'=>'Authenticated customer acceptance','actor'=>get_current_user_id(),'at'=>current_time('mysql',true)];
+ if(!update_post_meta($id,'sk_order_terms',$new,$old))wp_die('Quote changed; reload and review','',['response'=>409]);
+ wp_safe_redirect(add_query_arg(['action'=>'softkom_quote_view','id'=>$id],admin_url('admin-post.php')));exit;
 });
