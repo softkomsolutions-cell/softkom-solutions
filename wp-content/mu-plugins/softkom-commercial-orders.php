@@ -118,6 +118,8 @@ add_action('admin_post_softkom_quote_view',function(){
  wp_nonce_field('softkom_quote_accept_'.$id.'_'.hash('sha256',serialize($terms)));
  echo '<label><input type="checkbox" name="agree" value="1" required> I accept the displayed scope, price and deposit requirement.</label><p><button type="submit">Accept quotation</button></p></form>';
  }
+ if(function_exists('sk_doc_links'))echo '<section><h2>Your documents</h2>'.sk_doc_links($id).'</section>';
+ echo '<p><a href="'.esc_url(admin_url('admin-post.php?action=softkom_customer_view')).'">Return to customer workspace</a></p>';
  echo '</main></body></html>';exit;
 });
 add_action('admin_post_softkom_quote_accept',function(){
