@@ -303,7 +303,7 @@ function softkom_partner_private_dashboard(){
  if(count($partners)!==1 || get_post_meta($partners[0]->ID,'review_status',true)!=='approved' || get_post_meta($partners[0]->ID,'vetting_verified',true)!=='1' || strcasecmp(wp_get_current_user()->user_email,(string)get_post_meta($partners[0]->ID,'email',true))!==0 || array_values(wp_get_current_user()->roles)!==['subscriber']) return '<p>No active partner access. Contact Softkom Solutions.</p>';
  $projects=get_posts(['post_type'=>'softkom_delivery','post_status'=>'private','numberposts'=>100,'meta_key'=>'sk_partner_id','meta_value'=>$partners[0]->ID]);
  $html='<h2>Your allocated projects</h2><p>Showing up to 100 recent projects.</p><ul>';
- foreach($projects as $project) if(get_post_status($project->ID)==='private' && (int)get_post_meta($project->ID,'sk_partner_id',true)===(int)$partners[0]->ID) $html.='<li>Project #'.esc_html($project->ID).' — '.esc_html(get_post_meta($project->ID,'sk_delivery_status',true)).' — Due '.esc_html(get_post_meta($project->ID,'sk_due_date',true)).'</li>';
+ foreach($projects as $project) if(get_post_status($project->ID)==='private' && (int)get_post_meta($project->ID,'sk_partner_id',true)===(int)$partners[0]->ID) $html.='<li>Project #'.esc_html($project->ID).' — '.esc_html(get_post_meta($project->ID,'sk_delivery_status',true)).' — Due '.esc_html(get_post_meta($project->ID,'sk_due_date',true)).(function_exists('softkom_dw_access')&&softkom_dw_access($project->ID)?' — <a href="'.esc_url(add_query_arg(['action'=>'softkom_delivery_work','id'=>$project->ID],admin_url('admin-post.php'))).'">Open assignment</a>':'').'</li>';
  return $html.'</ul>';
 }
 add_shortcode('softkom_partner_dashboard',function(){return '<a href="'.esc_url(admin_url('admin-post.php?action=softkom_partner_view')).'">Open partner dashboard</a>';});
@@ -469,6 +469,16 @@ function softkom_customer_view(){
  $html.='<li>Project #'.esc_html((string)$id).' — '.esc_html($labels[$status]).'</li>';
  }
  $html.='</ul>';
+ if(function_exists('softkom_order_customer_access')){
+ $html.='<h2>Your quotations</h2><ul>';
+ $orders=new WP_Query(['post_type'=>'softkom_order','post_status'=>'private','posts_per_page'=>100,'fields'=>'ids','orderby'=>'ID','order'=>'DESC']);
+ foreach($orders->posts as $oid){
+ $terms=get_post_meta($oid,'sk_order_terms',true);
+ if(!softkom_order_customer_access($oid,$terms)||!in_array($terms['state']??'',['issued','accepted','funded','allocated','delivered','closed'],true))continue;
+ $html.='<li><a href="'.esc_url(add_query_arg(['action'=>'softkom_quote_view','id'=>$oid],admin_url('admin-post.php'))).'">Quotation #'.esc_html((string)$oid).'</a> — '.esc_html($terms['state']).'</li>';
+ }
+ $html.='</ul><p>Showing matching quotations among the 100 most recent orders.</p>';
+ }
  }
  }
  echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>Customer dashboard</title><main><h1>Your projects</h1>'.$html.'</main></html>';exit;
