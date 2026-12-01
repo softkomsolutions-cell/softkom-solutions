@@ -471,13 +471,14 @@ function softkom_customer_view(){
  $html.='</ul>';
  if(function_exists('softkom_order_customer_access')){
  $html.='<h2>Your quotations</h2><ul>';
- $orders=new WP_Query(['post_type'=>'softkom_order','post_status'=>'private','posts_per_page'=>100,'fields'=>'ids','orderby'=>'ID','order'=>'DESC']);
+ $page=isset($_GET['quote_page'])&&is_string($_GET['quote_page'])?max(1,min(10000,absint($_GET['quote_page']))):1;
+ $orders=new WP_Query(['post_type'=>'softkom_order','post_status'=>'private','posts_per_page'=>20,'paged'=>$page,'fields'=>'ids','orderby'=>'ID','order'=>'DESC','meta_query'=>[['key'=>'sk_order_terms','value'=>'s:13:"customer_user";s:'.strlen((string)$uid).':"'.$uid.'";','compare'=>'LIKE']]]);
  foreach($orders->posts as $oid){
  $terms=get_post_meta($oid,'sk_order_terms',true);
  if(!softkom_order_customer_access($oid,$terms)||!in_array($terms['state']??'',['issued','accepted','funded','allocated','delivered','closed'],true))continue;
  $html.='<li><a href="'.esc_url(add_query_arg(['action'=>'softkom_quote_view','id'=>$oid],admin_url('admin-post.php'))).'">Quotation #'.esc_html((string)$oid).'</a> — '.esc_html($terms['state']).'</li>';
  }
- $html.='</ul><p>Showing matching quotations among the 100 most recent orders.</p>';
+ $html.='</ul><p>Quotation page '.esc_html((string)$page).'</p>'; if($page>1)$html.='<a href="'.esc_url(add_query_arg(['action'=>'softkom_customer_view','quote_page'=>$page-1],admin_url('admin-post.php'))).'">Previous</a> '; if($page<$orders->max_num_pages)$html.='<a href="'.esc_url(add_query_arg(['action'=>'softkom_customer_view','quote_page'=>$page+1],admin_url('admin-post.php'))).'">Next</a>';
  }
  }
  }
