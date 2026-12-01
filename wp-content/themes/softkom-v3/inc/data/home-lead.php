@@ -51,6 +51,24 @@ function softkom_v3_home_lead_submit() {
         softkom_v3_register_lead_post_type();
     }
 
+    // Short-lived atomic reservation for identical submissions, including network retries.
+    $fingerprint = hash_hmac( 'sha256', wp_json_encode( array( strtolower( $email ), $name, $details ) ), wp_salt( 'nonce' ) );
+    $lock_key = 'softkom_home_request_' . $fingerprint;
+    $reservation = array( 'expires' => time() + 300, 'lead_id' => 0 );
+    $existing = get_option( $lock_key, false );
+    if ( is_array( $existing ) && (int) $existing['expires'] <= time() ) {
+        delete_option( $lock_key );
+    }
+    if ( ! add_option( $lock_key, $reservation, '', false ) ) {
+        $existing = get_option( $lock_key, false );
+        if ( is_array( $existing ) && ! empty( $existing['lead_id'] ) ) {
+            wp_send_json_success( array( 'received' => true, 'duplicate' => true,
+                'assessmentUrl' => home_url( '/assessment/?utm_source=homepage-enquiry&utm_medium=website&utm_campaign=post-enquiry-assessment' ) ) );
+        }
+        wp_send_json_error( array( 'message' => 'Your enquiry is being processed. Please retry shortly.' ), 409 );
+    }
+    wp_schedule_single_event( time() + 600, 'softkom_home_request_cleanup', array( $lock_key ) );
+
     $lead_id = wp_insert_post(
         array(
             'post_type'   => 'softkom_lead',
@@ -60,7 +78,8 @@ function softkom_v3_home_lead_submit() {
         true
     );
 
-    if ( is_wp_error( $lead_id ) ) {
+    if ( is_wp_error( $lead_id ) || ! $lead_id ) {
+        delete_option( $lock_key );
         wp_send_json_error( array( 'message' => 'We could not save your enquiry. Please try again.' ), 500 );
     }
 
@@ -78,6 +97,8 @@ function softkom_v3_home_lead_submit() {
         '_softkom_created_at_gmt' => current_time( 'mysql', true ),
     );
     foreach ( $meta as $key => $value ) { update_post_meta( $lead_id, $key, $value ); }
+
+    update_option( $lock_key, array( 'expires' => time() + 300, 'lead_id' => (int) $lead_id ), false );
 
     $subject = sprintf( '[Softkom Lead] Homepage enquiry - %s', $name );
     $body = "A new enquiry was submitted from the Softkom homepage.\n\n"
@@ -110,3 +131,9 @@ function softkom_v3_home_lead_submit() {
 }
 add_action( 'wp_ajax_softkom_home_lead_submit', 'softkom_v3_home_lead_submit' );
 add_action( 'wp_ajax_nopriv_softkom_home_lead_submit', 'softkom_v3_home_lead_submit' );
+
+add_action( 'softkom_home_request_cleanup', function ( $key ) {
+    if ( ! is_string( $key ) || ! preg_match( '/^softkom_home_request_[a-f0-9]{64}$/D', $key ) ) { return; }
+    $record = get_option( $key, false );
+    if ( is_array( $record ) && (int) $record['expires'] <= time() ) { delete_option( $key ); }
+} );
