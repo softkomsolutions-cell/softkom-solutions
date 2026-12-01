@@ -64,7 +64,17 @@ add_action('save_post_softkom_order',function($id){
  $status=get_post_meta($project,'sk_delivery_status',true);
  if($action==='allocated'&&!in_array($status,['allocated','in_progress'],true))return;
  if($action!=='allocated'&&($status!=='accepted'||get_post_meta($project,'sk_qa',true)!=='1'))return;
- if($action==='closed'&&!get_post_meta($project,'sk_fin_reference',true))return;
+ if($action==='closed'){
+ if(!get_post_meta($project,'sk_fin_reference',true)||!function_exists('softkom_ds_parse_cents'))return;
+ $expected=softkom_ds_parse_cents($terms['price']);
+ $ledger=[];
+ foreach(['receipts','refunds','delivery_cost','commission','supplier_paid','commission_paid'] as $key){
+ $value=get_post_meta($project,'sk_fin_'.$key,true);
+ if(!is_string($value)||!preg_match('/^[0-9]{1,12}$/D',$value))return;
+ $ledger[$key]=(int)$value;
+ }
+ if($expected===null||$ledger['receipts']-$ledger['refunds']!==$expected||$ledger['supplier_paid']!==$ledger['delivery_cost']||$ledger['commission_paid']!==$ledger['commission'])return;
+ }
  $terms['project']=$project;
  }
  $terms['state']=$action==='keep'?$state:$action;
