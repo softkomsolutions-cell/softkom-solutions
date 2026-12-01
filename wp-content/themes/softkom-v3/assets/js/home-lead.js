@@ -144,7 +144,9 @@
                         + '<p>We have your details. You can also run the free 2-minute Business Systems & AI Readiness Assessment for immediate recommendations.</p>'
                         + '<p><a href="' + (data.assessmentUrl || config.assessmentUrl) + '" style="font-weight:700;">Start the 2-minute assessment →</a></p>';
                 }
-                trackLead('homepage_consultation');
+                if (data.received === true && data.leadId && !data.duplicate) {
+                    trackLead('homepage_consultation');
+                }
             })
             .catch(function () {
                 if (submit) {
