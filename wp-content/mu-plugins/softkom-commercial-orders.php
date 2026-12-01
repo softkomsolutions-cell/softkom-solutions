@@ -27,6 +27,7 @@ add_action('add_meta_boxes_softkom_order',function(){
  foreach(softkom_order_fields() as $key=>$label){
  echo '<p><label>'.esc_html($label).'<br><input class="widefat" name="sk_order['.esc_attr($key).']" value="'.esc_attr($terms[$key]??'').'" '.($state!=='draft'?'readonly':'').'></label></p>';
  }
+ echo '<p><label>Delivery project ID <input name="sk_order_project" inputmode="numeric" value="'.esc_attr($terms['project']??'').'"></label></p>';
  echo '<p><label>Action <select name="sk_order_action"><option value="keep">Save without transition</option>';
  $actions=['draft'=>['issued','cancelled'],'issued'=>['accepted','cancelled'],'accepted'=>['funded','cancelled'],'funded'=>['allocated'],'allocated'=>['delivered'],'delivered'=>['closed']];
  foreach($actions[$state]??[] as $next) echo '<option value="'.esc_attr($next).'">'.esc_html($next).'</option>';
@@ -52,6 +53,19 @@ add_action('save_post_softkom_order',function($id){
  if(!function_exists('softkom_ds_parse_cents')||empty($terms['customer'])||empty($terms['scope'])) return;
  $money=[];foreach(['price','cost','commission','other','deposit'] as $key){$money[$key]=softkom_ds_parse_cents($terms[$key]);if($money[$key]===null)return;}
  if($money['price']<=0||$money['deposit']>$money['price']||$money['price']<=$money['cost']+$money['commission']+$money['other'])return;
+ }
+ if(in_array($action,['allocated','delivered','closed'],true)){
+ $project=$action==='allocated'?(isset($_POST['sk_order_project'])&&is_string($_POST['sk_order_project'])?absint($_POST['sk_order_project']):0):(int)($old['project']??0);
+ if(!$project||get_post_type($project)!=='softkom_delivery'||get_post_status($project)!=='private')return;
+ $partner=(int)get_post_meta($project,'sk_partner_id',true);
+ if(!$partner||get_post_type($partner)!=='softkom_partner'||get_post_status($partner)!=='private')return;
+ if($action==='allocated'&&(get_post_meta($partner,'review_status',true)!=='approved'||get_post_meta($partner,'vetting_verified',true)!=='1'||get_post_meta($partner,'partner_kind',true)!=='delivery'))return;
+ if((string)get_post_meta($project,'sk_client_reference',true)!==(string)$terms['customer']||(string)get_post_meta($project,'sk_scope',true)!==(string)$terms['scope'])return;
+ $status=get_post_meta($project,'sk_delivery_status',true);
+ if($action==='allocated'&&!in_array($status,['allocated','in_progress'],true))return;
+ if($action!=='allocated'&&($status!=='accepted'||get_post_meta($project,'sk_qa',true)!=='1'))return;
+ if($action==='closed'&&!get_post_meta($project,'sk_fin_reference',true))return;
+ $terms['project']=$project;
  }
  $terms['state']=$action==='keep'?$state:$action;
  if($action!=='keep'){
