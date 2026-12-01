@@ -31,7 +31,7 @@
 
         function enhanceWpformsConfirmation() {
             var confirmations = document.querySelectorAll(
-                '#wpforms-confirmation-2501, .wpforms-confirmation-container-full'
+                '#wpforms-confirmation-2501'
             );
 
             Array.prototype.slice.call(confirmations).forEach(function (confirmation) {
@@ -107,6 +107,10 @@
             var details = detailsInput ? detailsInput.value.trim() : '';
 
             if (!name || !email || details.length < 10) return;
+            if (legacyForm.getAttribute('data-softkom-pending') === '1') return;
+            legacyForm.setAttribute('data-softkom-pending', '1');
+            var previousError = legacyForm.querySelector('[data-softkom-submit-error]');
+            if (previousError) previousError.remove();
 
             if (submit) {
                 submit.disabled = true;
@@ -147,7 +151,12 @@
                     submit.disabled = false;
                     submit.textContent = 'REQUEST CONSULTATION';
                 }
-                window.location.href = 'mailto:info@softkomsolutions.com?subject=' + encodeURIComponent('Softkom homepage consultation request');
+                legacyForm.removeAttribute('data-softkom-pending');
+                var error = document.createElement('p');
+                error.setAttribute('role', 'alert');
+                error.setAttribute('data-softkom-submit-error', '1');
+                error.textContent = 'We could not confirm your enquiry. Your details are still here. Please try again, or contact info@softkomsolutions.com.';
+                (fields || legacyForm).appendChild(error);
             });
         }, true);
     });
