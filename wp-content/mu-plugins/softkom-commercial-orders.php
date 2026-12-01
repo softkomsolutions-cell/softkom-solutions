@@ -31,7 +31,7 @@ add_action('add_meta_boxes_softkom_order',function(){
  echo '<p><label>Action <select name="sk_order_action"><option value="keep">Save without transition</option>';
  $actions=['draft'=>['issued','cancelled'],'issued'=>['accepted','cancelled'],'accepted'=>['funded','cancelled'],'funded'=>['allocated'],'allocated'=>['delivered'],'delivered'=>['closed']];
  foreach($actions[$state]??[] as $next) echo '<option value="'.esc_attr($next).'">'.esc_html($next).'</option>';
- echo '</select></label></p><p><label>Evidence reference for transition <input class="widefat" name="sk_order_evidence"></label></p><p>Transitions are manual administrative attestations, not payment verification. Accepted terms are locked after issue.</p>';
+ echo '</select></label></p><p><label>Evidence reference for transition <input class="widefat" name="sk_order_evidence"></label></p><p>Funding requires manual bank reconciliation; amounts must exclude VAT consistently with the quotation. Accepted terms are locked after issue.</p>'; if($state==='accepted')echo '<p><label>Reconciled EFT amount excluding VAT (ZAR) <input name="sk_order_received" inputmode="decimal"></label></p>'; if(isset($terms['funding']['received_cents']))echo '<p>Recorded funding: R '.esc_html(number_format($terms['funding']['received_cents']/100,2)).' excluding VAT.</p>';
  },'softkom_order');
 });
 add_action('save_post_softkom_order',function($id){
@@ -55,6 +55,18 @@ add_action('save_post_softkom_order',function($id){
  if(!ctype_digit($uid)||!($user=get_user_by('id',(int)$uid))||array_values($user->roles)!==['subscriber'])return;
  $money=[];foreach(['price','cost','commission','other','deposit'] as $key){$money[$key]=softkom_ds_parse_cents($terms[$key]);if($money[$key]===null)return;}
  if($money['price']<=0||$money['deposit']>$money['price']||$money['price']<=$money['cost']+$money['commission']+$money['other'])return;
+ }
+ if($action==='funded'){
+ if(!function_exists('softkom_ds_parse_cents'))return;
+ $received=isset($_POST['sk_order_received'])&&is_string($_POST['sk_order_received'])?softkom_ds_parse_cents(wp_unslash($_POST['sk_order_received'])):null;
+ $required=softkom_ds_parse_cents($terms['deposit']??'');
+ $price=softkom_ds_parse_cents($terms['price']??'');
+ if($received===null||$required===null||$price===null||$received<$required||$received<=0||$received>$price)return;
+ $terms['funding']=['received_cents'=>$received,'reference'=>$evidence,'verified_by'=>get_current_user_id(),'verified_at'=>current_time('mysql',true),'basis'=>'manual_bank_reconciliation_excl_vat'];
+ }
+ if($action==='allocated'){
+ $required=function_exists('softkom_ds_parse_cents')?softkom_ds_parse_cents($terms['deposit']??''):null;
+ if($required===null||empty($old['funding']['reference'])||!isset($old['funding']['received_cents'])||!is_int($old['funding']['received_cents'])||$old['funding']['received_cents']<max(1,$required))return;
  }
  if(in_array($action,['allocated','delivered','closed'],true)){
  $project=$action==='allocated'?(isset($_POST['sk_order_project'])&&is_string($_POST['sk_order_project'])?absint($_POST['sk_order_project']):0):(int)($old['project']??0);
