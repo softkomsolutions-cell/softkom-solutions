@@ -1,0 +1,64 @@
+<?php
+/**
+ * Plugin Name: Softkom Commercial Orders
+ */
+defined('ABSPATH') || exit;
+add_action('init',function(){
+ register_post_type('softkom_order',[
+ 'labels'=>['name'=>'Quotes and orders','singular_name'=>'Quote or order'],
+ 'public'=>false,'show_ui'=>true,'show_in_rest'=>false,'publicly_queryable'=>false,'exclude_from_search'=>true,
+ 'supports'=>['title'],'map_meta_cap'=>false,
+ 'capabilities'=>array_fill_keys(['edit_post','read_post','delete_post','edit_posts','edit_others_posts','publish_posts','read_private_posts','delete_posts','delete_private_posts','delete_published_posts','delete_others_posts','edit_private_posts','edit_published_posts','create_posts'],'manage_options')]);
+});
+add_filter('wp_insert_post_data',function($data){
+ if($data['post_type']==='softkom_order' && in_array($data['post_status'],['publish','future'],true)) $data['post_status']='private';
+ return $data;
+});
+function softkom_order_fields(){
+ return ['customer'=>'Customer reference','scope'=>'Agreed scope','price'=>'Customer price excl VAT','cost'=>'Partner cost excl VAT','commission'=>'Referral commission','other'=>'Other direct costs','deposit'=>'Required deposit excl VAT'];
+}
+add_action('add_meta_boxes_softkom_order',function(){
+ add_meta_box('sk_order_terms','Commercial terms',function($post){
+ wp_nonce_field('sk_order_save','sk_order_nonce');
+ $terms=get_post_meta($post->ID,'sk_order_terms',true);
+ $terms=is_array($terms)?$terms:[];
+ $state=$terms['state']??'draft';
+ echo '<p>Current commercial state: <strong>'.esc_html($state).'</strong></p>';
+ foreach(softkom_order_fields() as $key=>$label){
+ echo '<p><label>'.esc_html($label).'<br><input class="widefat" name="sk_order['.esc_attr($key).']" value="'.esc_attr($terms[$key]??'').'" '.($state!=='draft'?'readonly':'').'></label></p>';
+ }
+ echo '<p><label>Action <select name="sk_order_action"><option value="keep">Save without transition</option>';
+ $actions=['draft'=>['issued','cancelled'],'issued'=>['accepted','cancelled'],'accepted'=>['funded','cancelled'],'funded'=>['allocated'],'allocated'=>['delivered'],'delivered'=>['closed']];
+ foreach($actions[$state]??[] as $next) echo '<option value="'.esc_attr($next).'">'.esc_html($next).'</option>';
+ echo '</select></label></p><p><label>Evidence reference for transition <input class="widefat" name="sk_order_evidence"></label></p><p>Transitions are manual administrative attestations, not payment verification. Accepted terms are locked after issue.</p>';
+ },'softkom_order');
+});
+add_action('save_post_softkom_order',function($id){
+ if(wp_is_post_revision($id)||wp_is_post_autosave($id)||!current_user_can('manage_options')||!isset($_POST['sk_order_nonce'])||!is_string($_POST['sk_order_nonce'])||!wp_verify_nonce(wp_unslash($_POST['sk_order_nonce']),'sk_order_save')) return;
+ $old=get_post_meta($id,'sk_order_terms',true);$old=is_array($old)?$old:[];
+ $state=$old['state']??'draft';$terms=$old;
+ $raw=isset($_POST['sk_order'])&&is_array($_POST['sk_order'])?wp_unslash($_POST['sk_order']):[];
+ if($state==='draft'){
+ foreach(softkom_order_fields() as $key=>$label){
+ if(!isset($raw[$key])||!is_string($raw[$key])) return;
+ $terms[$key]=sanitize_text_field($raw[$key]);
+ }
+ }
+ $action=isset($_POST['sk_order_action'])&&is_string($_POST['sk_order_action'])?sanitize_key(wp_unslash($_POST['sk_order_action'])):'keep';
+ $evidence=isset($_POST['sk_order_evidence'])&&is_string($_POST['sk_order_evidence'])?sanitize_text_field(wp_unslash($_POST['sk_order_evidence'])):'';
+ $allowed=['draft'=>['issued','cancelled'],'issued'=>['accepted','cancelled'],'accepted'=>['funded','cancelled'],'funded'=>['allocated'],'allocated'=>['delivered'],'delivered'=>['closed']];
+ if($action!=='keep'&&(!in_array($action,$allowed[$state]??[],true)||$evidence==='')) return;
+ if($action==='issued'){
+ if(!function_exists('softkom_ds_parse_cents')||empty($terms['customer'])||empty($terms['scope'])) return;
+ $money=[];foreach(['price','cost','commission','other','deposit'] as $key){$money[$key]=softkom_ds_parse_cents($terms[$key]);if($money[$key]===null)return;}
+ if($money['price']<=0||$money['deposit']>$money['price']||$money['price']<=$money['cost']+$money['commission']+$money['other'])return;
+ }
+ $terms['state']=$action==='keep'?$state:$action;
+ if($action!=='keep'){
+ $history=isset($old['history'])&&is_array($old['history'])?$old['history']:[];
+ $history[]=['from'=>$state,'to'=>$action,'evidence'=>$evidence,'actor'=>get_current_user_id(),'at'=>current_time('mysql',true)];
+ $terms['history']=$history;
+ }
+ if($old) update_post_meta($id,'sk_order_terms',$terms,$old);
+ else add_post_meta($id,'sk_order_terms',$terms,true);
+});
