@@ -13,7 +13,8 @@ function softkom_operations_page(){
  'softkom_partner'=>['Partner network','private'],
  'softkom_order'=>['Quotes and orders','private'],
  'softkom_delivery'=>['Delivery projects','private'],
- 'softkom_lead'=>['Sales pipeline','private']
+ 'softkom_lead'=>['Sales pipeline','private'],
+ 'softkom_contract'=>['Recurring contracts','private']
  ];
  echo '<div class="wrap"><h1>Softkom Operations</h1><p>Manage sales, service offerings, partner delivery and commercial operations.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px">';
  foreach($modules as $type=>$config){
@@ -22,6 +23,7 @@ function softkom_operations_page(){
  $count=(int)($counts->{$config[1]}??0);
  echo '<section style="background:white;border:1px solid #c3c4c7;padding:20px;border-radius:8px"><h2>'.esc_html($config[0]).'</h2><p style="font-size:28px">'.esc_html((string)$count).'</p><p>'.esc_html($config[1]==='publish'?'Published records':'Private records').'</p><a class="button" href="'.esc_url(admin_url('edit.php?post_type='.$type)).'">Manage</a></section>';
  }
+ if(post_type_exists('softkom_contract'))echo '<section style="background:white;border:1px solid #c3c4c7;padding:20px;border-radius:8px"><h2>Recurring revenue</h2><a class="button" href="'.esc_url(admin_url('edit.php?post_type=softkom_contract&page=sk-rc-report')).'">Revenue and renewals</a></section>';
  echo '</div><h2>Commercial tools</h2><p><a class="button" href="'.esc_url(admin_url('admin.php?page=softkom-ds-pricing')).'">Calculate project economics</a></p><h2>Order pipeline</h2>';
  if(post_type_exists('softkom_order')){
  $states=array_fill_keys(['draft','issued','accepted','funded','allocated','delivered','closed','cancelled'],0);
