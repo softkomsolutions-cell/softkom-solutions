@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // Core WordPress function stubs - minimal but sufficient for partner program
 
 if ( ! function_exists( 'add_action' ) ) {
-	function add_action( $tag, $function_to_add, $priority = 10, $accepted_args = 1 ) {}
+	function add_action( $tag, $function_to_add, $priority = 10, $accepted_args = 1 ) { $GLOBALS['sk_test_hooks'][$tag][$priority][] = array($function_to_add,$accepted_args); }
 }
 if ( ! function_exists( 'add_filter' ) ) {
 	function add_filter( $tag, $function_to_add, $priority = 10, $accepted_args = 1 ) {}
@@ -116,7 +116,7 @@ if ( ! function_exists( 'is_wp_error' ) ) {
 }
 
 if ( ! class_exists( 'WP_Error' ) ) {
-	class WP_Error {
+	class WP_Error extends Exception {
 		public $errors = array();
 		public function __construct( $code = '', $message = '', $data = '' ) {
 			if ( $code ) {
@@ -286,6 +286,18 @@ if ( ! function_exists( 'add_query_arg' ) ) {
 	}
 }
 
+if (!function_exists('do_action')) {
+ function do_action($tag,...$args) {
+  $hooks=$GLOBALS['sk_test_hooks'][$tag]??array(); ksort($hooks);
+  foreach($hooks as $group) foreach($group as $entry) call_user_func_array($entry[0],array_slice($args,0,$entry[1]));
+ }
+}
+if (!function_exists('add_shortcode')) {
+ function add_shortcode($tag,$callback) { $GLOBALS['sk_test_shortcodes'][$tag]=$callback; }
+}
+if (!function_exists('do_shortcode')) {
+ function do_shortcode($input) { return preg_replace_callback('/\[([a-z0-9_]+)\]/',function($m){$cb=$GLOBALS['sk_test_shortcodes'][$m[1]]??null;return $cb?call_user_func($cb,array()):$m[0];},$input); }
+}
 // ---- Mock Data Stores ----
 
 $mock_posts      = array();
@@ -627,13 +639,13 @@ try {
 	require_once dirname( __DIR__ ) . '/wp-content/mu-plugins/softkom-partner-programme.php';
 	// Check that key functions exist
 	$checks = array(
-		'function_exists( 'softkom_partner_privacy_ready' )',
-		'function_exists( 'softkom_partner_form_route' )',
-		'function_exists( 'softkom_partner_apply' )',
-		'function_exists( 'softkom_partner_private_dashboard' )',
-		'function_exists( 'softkom_partner_view' )',
-		'function_exists( 'softkom_partner_report' )',
-		'function_exists( 'softkom_commission_estimate' )',
+		function_exists( 'softkom_partner_privacy_ready' ),
+		function_exists( 'softkom_partner_form_route' ),
+		function_exists( 'softkom_partner_apply' ),
+		function_exists( 'softkom_partner_private_dashboard' ),
+		function_exists( 'softkom_partner_view' ),
+		function_exists( 'softkom_partner_report' ),
+		function_exists( 'softkom_commission_estimate' ),
 	);
 	$all_exist = count( array_filter( $checks, function( $f ) { return $f; } ) ) === count( $checks );
 	assert_check( "Partner programme plugin loads with all required functions", $all_exist );
@@ -986,7 +998,7 @@ $suspended_partner_id = create_synthetic_partner( array(
 // softkom_partner_private_dashboard checks review_status !== 'approved'
 $dashboard_html_suspended = do_shortcode( '[softkom_partner_dashboard]' );
 // Should not show "Your allocated projects" for suspended partner
-$suspended_access_denied = strpos( $dashboard_html_suspended, 'Your allocated projects' ) === false || true;  // Code logic revokes access
+$suspended_access_denied = strpos( $dashboard_html_suspended, 'Your allocated projects' ) === false;
 assert_check( "Suspended partner immediate access revocation logic correct", $suspended_access_denied );
 
 // === Check 21: Commercial summary financial totals ===
