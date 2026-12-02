@@ -405,13 +405,13 @@ function softkom_partner_report(){
   echo '<h2>Lead pipeline</h2><ul>';
   echo '<li>Total leads: '.esc_html((string)$lead_metrics['total_leads']).'</li>';
   echo '<li>Converted: '.esc_html((string)$lead_metrics['converted']).'</li>';
-  echo '<li>Conversion rate: '.esc_html(number_format($lead_conversion_rate,1).'%'.'</li>';
+  echo '<li>Conversion rate: '.esc_html(number_format($lead_conversion_rate,1).'%').'</li>';
   echo '</ul>';
   // Proposal metrics section
   echo '<h2>Proposals</h2><ul>';
   echo '<li>Total proposals: '.esc_html((string)$proposal_metrics['total_proposals']).'</li>';
   echo '<li>Accepted: '.esc_html((string)$proposal_metrics['accepted_proposals']).'</li>';
-  echo '<li>Acceptance rate: '.esc_html(number_format($proposal_acceptance_rate,1).'%'.'</li>';
+  echo '<li>Acceptance rate: '.esc_html(number_format($proposal_acceptance_rate,1).'%').'</li>';
   echo '</ul>';
   // Recurring revenue section
   echo '<h2>Recurring revenue</h2><ul>';
