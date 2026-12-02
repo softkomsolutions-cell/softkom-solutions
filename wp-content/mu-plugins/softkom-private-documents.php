@@ -6,7 +6,7 @@ defined('ABSPATH') || exit;
 add_action('add_meta_boxes_softkom_order',function(){
  add_meta_box('sk_private_docs','Private order documents',function($post){
  if(!current_user_can('manage_options'))return;
- echo '<p>Upload a PDF for this customer (maximum 2 MB). Stored privately in the database, not the media library.</p><form></form>';
+ echo '<p>Upload a PDF for this customer (maximum 2 MB). Stored privately in the database, not the media library.</p>';
  $url=admin_url('admin-post.php');
  echo '<p><a href="'.esc_url(add_query_arg(['action'=>'sk_doc_manage','id'=>$post->ID],$url)).'">Manage documents</a></p>';
  },'softkom_order','side');
@@ -22,7 +22,7 @@ add_action('admin_post_sk_doc_manage',function(){
  if(($_SERVER['REQUEST_METHOD']??'')==='POST'){
  check_admin_referer('sk_doc_'.$id);
  $f=$_FILES['document']??null;
- if(!is_array($f)||($f['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($f['tmp_name'])||$f['size']>2097152||$f['size']<5)wp_die('Invalid upload');
+ if(!is_array($f)||!isset($f['tmp_name'],$f['name'],$f['size'])||!is_string($f['tmp_name'])||!is_string($f['name'])||!is_int($f['size'])||($f['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($f['tmp_name'])||$f['size']>2097152||$f['size']<5)wp_die('Invalid upload');
  $data=file_get_contents($f['tmp_name'],false,null,0,2097153);
  if(!is_string($data)||strlen($data)>2097152||substr($data,0,5)!=='%PDF-')wp_die('PDF required');
  if(count(get_post_meta($id,'sk_private_document'))>=10)wp_die('Document limit reached');
