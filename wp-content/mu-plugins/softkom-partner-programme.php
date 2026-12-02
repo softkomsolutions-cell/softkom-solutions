@@ -108,7 +108,7 @@ wp_mail(get_option('admin_email'),'New Softkom partner application','A new appli
 	'partner_title'=>$company,
 	'application_time'=>current_time('mysql',true),
 	' applicant_email'=>$email,
-	'ip_address'=>isset($_SERVER['REMOTE_ADDR'])&&is_string($_SERVER['REMOTE_ADDR'])?$_SERVER['REMOTE_ADDR':''
+	'ip_address'=>isset($_SERVER['REMOTE_ADDR'])&&is_string($_SERVER['REMOTE_ADDR'])?$_SERVER['REMOTE_ADDR']:''
   );
   set_transient('sk_partner_backup_'.hash_hmac('sha256',strtolower($email),wp_salt('nonce')),wp_json_encode($backup_snapshot),HOUR_IN_SECONDS);
   wp_safe_redirect(add_query_arg('partner_received','1',admin_url('admin-post.php?action=softkom_partner_form')),303); exit;
