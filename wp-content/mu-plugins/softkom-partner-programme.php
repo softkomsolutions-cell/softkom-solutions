@@ -307,6 +307,14 @@ function softkom_partner_private_dashboard(){
  return $html.'</ul>';
 }
 add_shortcode('softkom_partner_dashboard',function(){return '<a href="'.esc_url(admin_url('admin-post.php?action=softkom_partner_view')).'">Open partner dashboard</a>';});
+function softkom_workspace_render($title,$html,$action){
+ $home=admin_url('admin-post.php?action='.$action);
+ echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.esc_html($title).' | Softkom Solutions</title><style>
+ *{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#182438;font:16px/1.6 system-ui,sans-serif}.shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}aside{background:#14253d;color:white;padding:32px 24px}aside a{display:block;color:white;padding:12px 0}main{padding:clamp(20px,4vw,56px);min-width:0}header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:32px}h1{font-size:clamp(24px,3vw,36px);margin:0}h2{margin-top:28px}section{background:white;border:1px solid #dce2eb;border-radius:12px;padding:24px;overflow-wrap:anywhere}ul{padding:0;list-style:none}li{padding:16px;border-bottom:1px solid #e2e8f0}a{color:#1756a9}a:focus-visible{outline:3px solid #e6a23c;outline-offset:3px}@media(max-width:700px){.shell{grid-template-columns:1fr}aside{padding:16px 24px}aside a{display:inline-block;margin-right:20px}header{flex-wrap:wrap}}
+ </style></head><body><div class="shell"><aside><strong>SOFTKOM SOLUTIONS</strong><p>'.esc_html($title).'</p><nav aria-label="Workspace"><a href="'.esc_url($home).'">Overview</a>';
+ if(is_user_logged_in())echo '<a href="'.esc_url(wp_logout_url($home)).'">Sign out</a>';
+ echo '</nav></aside><main><header><h1>'.esc_html($title).'</h1><span>Private workspace</span></header><section>'.$html.'</section></main></div></body></html>';
+}
 function softkom_partner_view(){
  if(!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE',true);
  nocache_headers();
@@ -315,7 +323,7 @@ function softkom_partner_view(){
  header('Content-Type: text/html; charset=UTF-8',true);
  if(($_SERVER['REQUEST_METHOD'] ?? '')!=='GET'){status_header(405);exit;}
  if(!is_user_logged_in()) status_header(401);
- echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>Partner dashboard</title><main>'.softkom_partner_private_dashboard().'</main></html>';exit;
+ softkom_workspace_render('Partner workspace',softkom_partner_private_dashboard(),'softkom_partner_view');exit;
 }
 add_action('admin_post_softkom_partner_view','softkom_partner_view');
 add_action('admin_post_nopriv_softkom_partner_view','softkom_partner_view');
@@ -482,7 +490,7 @@ function softkom_customer_view(){
  }
  }
  }
- echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>Customer dashboard</title><main><h1>Your projects</h1>'.$html.'</main></html>';exit;
+ softkom_workspace_render('Customer workspace','<h2>Your projects</h2>'.$html,'softkom_customer_view');exit;
 }
 add_action('admin_post_softkom_customer_view','softkom_customer_view');
 add_action('admin_post_nopriv_softkom_customer_view','softkom_customer_view');
