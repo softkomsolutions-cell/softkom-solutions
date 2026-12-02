@@ -147,6 +147,7 @@ if ( ! function_exists( 'get_privacy_policy_url' ) ) {
 		return false;
 	}
 }
+if ( ! function_exists( 'is_user_logged_in' ) ) {
 	function is_user_logged_in() {
 		global $test_partner_user;
 		return ! is_null( $test_partner_user );
