@@ -1,0 +1,51 @@
+name: Batch release QA
+on:
+  push:
+    paths:
+      - 'scripts/production-release-batch.sh'
+      - 'scripts/production-release-check.sh'
+      - '.github/workflows/softkom-batch-release-qa.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test isolated release and rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n scripts/production-release-batch.sh
+          root=$(mktemp -d)
+          trap 'rm -rf "$root"' EXIT
+          export HOME="$root/home"
+          mkdir -p "$HOME/public_html/wp-content/mu-plugins" "$root/repo/scripts" "$HOME/softkom-logs"
+          cp scripts/production-release-{batch,check}.sh "$root/repo/scripts/"
+          # Replace network probe only in disposable test copy.
+          sed -i 's|/usr/bin/curl|bash "$HOME/mock-health.sh"|' "$root/repo/scripts/production-release-batch.sh"
+          cd "$root/repo"
+          git init -q
+          git config user.email qa@example.invalid
+          git config user.name QA
+          mkdir -p wp-content/mu-plugins
+          manifest="$HOME/softkom-logs/batch.tsv"
+          for n in a b; do
+            p="wp-content/mu-plugins/$n.js"
+            echo "old $n" > "$HOME/public_html/$p"
+            echo "new $n" > "$p"
+            printf '%s\t%s\t%s\n' "$(sha256sum "$HOME/public_html/$p" | cut -d ' ' -f1)" "$(sha256sum "$p" | cut -d ' ' -f1)" "$p" >> "$manifest"
+          done
+          git add .
+          git commit -qm fixture
+          echo 'exit 1' > "$HOME/mock-health.sh"
+          if bash scripts/production-release-batch.sh "$manifest"; then exit 1; fi
+          for n in a b; do
+            grep -Fx "old $n" "$HOME/public_html/wp-content/mu-plugins/$n.js"
+          done
+          echo 'exit 0' > "$HOME/mock-health.sh"
+          bash scripts/production-release-batch.sh "$manifest"
+          for n in a b; do
+            cmp "wp-content/mu-plugins/$n.js" "$HOME/public_html/wp-content/mu-plugins/$n.js"
+          done
