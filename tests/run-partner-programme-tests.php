@@ -415,6 +415,9 @@ if ( ! function_exists( 'get_posts' ) ) {
 		global $mock_posts;
 		$res = array();
 		foreach ( $mock_posts as $id => $post ) {
+ if(isset($args['post_status'])&&!in_array($post->post_status,(array)$args['post_status'],true))continue;
+ if(isset($args['meta_key'],$args['meta_value'])&&(string)get_post_meta($id,$args['meta_key'],true)!==(string)$args['meta_value'])continue;
+ foreach(($args['meta_query']??array()) as $clause){if(is_array($clause)&&isset($clause['key'],$clause['value'])&&(string)get_post_meta($id,$clause['key'],true)!==(string)$clause['value'])continue 2;}
 			if ( isset( $args['post_type'] ) && $post->post_type !== $args['post_type'] ) {
 				continue;
 			}
@@ -632,7 +635,7 @@ function create_synthetic_project( $attrs = array() ) {
 	) );
 
 	// Set meta fields
-	foreach ( array_keys( $attrs ) as $key => $value ) {
+	foreach ( $attrs as $key => $value ) {
 		if ( in_array( $key, array('post_type','post_status','post_title','post_content'), true ) ) {
 			continue;
 		}
@@ -1020,6 +1023,7 @@ $suspended_access_denied = strpos( $dashboard_html_suspended, 'Your allocated pr
 assert_check( "Suspended partner immediate access revocation logic correct", $suspended_access_denied );
 
 // === Check 21: Commercial summary financial totals ===
+setup_test_partner_user((object)array('ID'=>99,'roles'=>array('administrator'),'user_email'=>'admin@example.test'));
 ob_start();
 softkom_partner_report();
 $report_output = ob_get_clean();
