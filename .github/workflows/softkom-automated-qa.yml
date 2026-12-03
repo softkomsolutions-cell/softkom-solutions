@@ -36,6 +36,8 @@ jobs:
         run: php tests/run-static-acquisition-qa.php
       - name: Run funnel command centre QA
         run: php tests/run-funnel-command-centre-qa.php
+      - name: Run enquiry retry QA
+        run: php tests/run-enquiry-retry-qa.php
 
   live-http-qa:
     name: Live website QA
