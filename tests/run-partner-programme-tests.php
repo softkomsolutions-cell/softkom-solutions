@@ -45,7 +45,7 @@ if ( ! function_exists( 'wp_verify_nonce' ) ) {
 			return false;
 		}
 		// Accept any nonce that starts with the softkom prefix (mock validation)
-		return strpos( $nonce, 'softkom' ) === 0;
+		return hash_equals(wp_create_nonce($action),$nonce);
 	}
 }
 if ( ! function_exists( 'wp_die' ) ) {
@@ -467,6 +467,11 @@ if (!function_exists('wp_salt')) { function wp_salt($scheme='auth') { return 'sy
 if (!function_exists('wp_mail')) { function wp_mail(...$args) { return true; } }
 if (!function_exists('wp_safe_redirect')) { function wp_safe_redirect($url,$status=302) { throw new SK_Test_Redirect($url,$status); } }
 $_SERVER['REQUEST_METHOD']='POST';
+if (!function_exists('wp_is_post_revision')) { function wp_is_post_revision($id) { return false; } }
+if (!function_exists('wp_is_post_autosave')) { function wp_is_post_autosave($id) { return false; } }
+if (!function_exists('current_user_can')) { function current_user_can($cap,...$args) { return in_array('administrator',wp_get_current_user()->roles,true); } }
+if (!function_exists('get_current_user_id')) { function get_current_user_id() { return (int)wp_get_current_user()->ID; } }
+if (!function_exists('add_post_meta')) { function add_post_meta($id,$key,$value,$unique=false) { global $mock_meta; if($unique&&!empty($mock_meta[$id][$key]))return false; $mock_meta[$id][$key][]=$value; return true; } }
 // ---- Load the Partner Programme Plugin ----
 
 $plugin_dir = dirname( __DIR__ ) . '/wp-content/mu-plugins/softkom-partner-programme.php';
@@ -800,7 +805,8 @@ $_POST = array(
 	'sk_partner_notes' => 'References and commercial terms verified',
 	'sk_partner_verified' => '1',
 );
-check_admin_referer( "sk_partner_review_{$new_partner_id}", 'sk_partner_review_nonce' );
+setup_test_partner_user((object)array('ID'=>99,'roles'=>array('administrator'),'user_email'=>'admin@example.test'));
+$_POST['sk_partner_review_nonce']=wp_create_nonce('sk_partner_review_'. $new_partner_id);
 do_action( 'save_post_softkom_partner', $new_partner_id, get_post( $new_partner_id ) );
 
 // Verify the partner was approved
@@ -825,7 +831,8 @@ $_POST = array(
 	'sk_partner_notes' => 'No verification documented',
 	// sk_partner_verified NOT included - should default to vetting
 );
-check_admin_referer( "sk_partner_review_{$new_partner_id2}", 'sk_partner_review_nonce' );
+setup_test_partner_user((object)array('ID'=>99,'roles'=>array('administrator'),'user_email'=>'admin@example.test'));
+$_POST['sk_partner_review_nonce']=wp_create_nonce('sk_partner_review_'. $new_partner_id2);
 do_action( 'save_post_softkom_partner', $new_partner_id2, get_post( $new_partner_id2 ) );
 
 // Per the code: if ($status==='approved' && !$verified) $status='vetting';
@@ -1043,7 +1050,8 @@ $_POST = array(
 	'sk_partner_notes' => 'E2E test approval',
 	'sk_partner_verified' => '1',
 );
-check_admin_referer( "sk_partner_review_{$e2e_partner}", 'sk_partner_review_nonce' );
+setup_test_partner_user((object)array('ID'=>99,'roles'=>array('administrator'),'user_email'=>'admin@example.test'));
+$_POST['sk_partner_review_nonce']=wp_create_nonce('sk_partner_review_'. $e2e_partner);
 do_action( 'save_post_softkom_partner', $e2e_partner, get_post( $e2e_partner ) );
 
 // Dashboard should show projects for this partner
