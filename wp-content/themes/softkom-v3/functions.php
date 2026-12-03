@@ -1380,7 +1380,7 @@ function softkom_v3_enqueue_assessment_assets() {
         'softkom-v3-assessment',
         $base . '/js/softkom-assessment.js',
         array(),
-        SOFTKOM_V3_VERSION,
+        SOFTKOM_V3_VERSION . '-funnel1',
         true
     );
 

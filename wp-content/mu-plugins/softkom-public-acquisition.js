@@ -97,7 +97,6 @@
             link.textContent = 'Sending Request…';
 
             postConversion('softkom_strategy_request').then(function (data) {
-                document.dispatchEvent(new Event('softkom:calendly_handoff'));
                 window.location.assign("https://calendly.com/softkomsolutions/30mins");
                 link.setAttribute('role', 'status');
                 link.setAttribute('aria-busy', 'false');

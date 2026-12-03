@@ -26,14 +26,17 @@ add_action( 'wp_footer', function () {
         window[key] = true;
         fn();
       }
-      document.addEventListener('softkom:calendly_handoff', function () {
-        track('calendly_click', { page_path: window.location.pathname });
-      });
       document.addEventListener('click', function (event) {
         var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
         if (!link) return;
         try {
           var url = new URL(link.href);
+          if (link.matches('[data-assessment-next-step-link][href="#request-strategy-call"]')) {
+            once('softkomAssessmentCalendlyTracked', function () {
+              track('calendly_click', { page_path: window.location.pathname });
+            });
+            return;
+          }
           if (url.protocol === 'https:' && url.hostname === 'calendly.com' &&
               url.pathname.replace(/\/$/, '') === '/softkomsolutions/30mins') {
             track('calendly_click', { page_path: window.location.pathname });
