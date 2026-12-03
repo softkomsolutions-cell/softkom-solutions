@@ -26,6 +26,9 @@ add_action( 'wp_footer', function () {
         window[key] = true;
         fn();
       }
+      document.addEventListener('softkom:calendly_handoff', function () {
+        track('calendly_click', { page_path: window.location.pathname });
+      });
       document.addEventListener('click', function (event) {
         var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
         if (!link) return;
