@@ -88,6 +88,13 @@
             postConversion('softkom_public_conversion', eventName).catch(function () {});
         }
 
+        function openBookingCalendar() {
+            var bookingUrl = 'https://calendly.com/softkomsolutions/30mins';
+            if (typeof window.softkomOpenCalendly !== 'function' || !window.softkomOpenCalendly(bookingUrl)) {
+                window.location.assign(bookingUrl);
+            }
+        }
+
         function requestStrategyCall(link) {
             if (!link || link.getAttribute('data-request-busy') === '1') return;
 
@@ -97,11 +104,9 @@
             link.textContent = 'Sending Request…';
 
             postConversion('softkom_strategy_request').then(function (data) {
-                window.location.assign("https://calendly.com/softkomsolutions/30mins");
-                link.setAttribute('role', 'status');
                 link.setAttribute('aria-busy', 'false');
                 link.setAttribute('data-request-complete', '1');
-                link.textContent = data.already_requested ? 'Request Already Received' : 'Request Sent ✓';
+                link.textContent = 'Open Booking Calendar';
 
                 var panel = link.closest('.sk-assessment-next-step, [data-assessment-next-step]');
                 if (!panel) panel = link.parentElement;
@@ -109,6 +114,7 @@
                     var body = panel.querySelector('[data-assessment-next-step-body]');
                     if (body) body.textContent = data.message || 'Your strategy call request has been received. Softkom will contact you shortly.';
                 }
+                openBookingCalendar();
             }).catch(function () {
                 link.setAttribute('aria-busy', 'false');
                 link.removeAttribute('data-request-busy');
@@ -183,7 +189,10 @@
                 var link = event.target.closest('[data-assessment-next-step-link]');
                 if (!link) return;
                 event.preventDefault();
-                if (link.getAttribute('data-request-complete') === '1') return;
+                if (link.getAttribute('data-request-complete') === '1') {
+                    openBookingCalendar();
+                    return;
+                }
                 trackConversion('strategy_call_clicked');
                 requestStrategyCall(link);
             });

@@ -38,6 +38,8 @@ jobs:
         run: php tests/run-funnel-command-centre-qa.php
       - name: Run enquiry retry QA
         run: php tests/run-enquiry-retry-qa.php
+      - name: Run Calendly booking QA
+        run: node tests/run-calendly-booking-qa.cjs
 
   live-http-qa:
     name: Live website QA
