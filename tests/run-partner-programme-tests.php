@@ -475,6 +475,10 @@ if (!function_exists('wp_is_post_autosave')) { function wp_is_post_autosave($id)
 if (!function_exists('current_user_can')) { function current_user_can($cap,...$args) { return in_array('administrator',wp_get_current_user()->roles,true); } }
 if (!function_exists('get_current_user_id')) { function get_current_user_id() { return (int)wp_get_current_user()->ID; } }
 if (!function_exists('add_post_meta')) { function add_post_meta($id,$key,$value,$unique=false) { global $mock_meta; if($unique&&!empty($mock_meta[$id][$key]))return false; $mock_meta[$id][$key][]=$value; return true; } }
+if (!class_exists('WP_Query')) { class WP_Query {
+ public $posts=array(); public $max_num_pages=0;
+ function __construct($args=array()) { $all=get_posts($args); $size=max(1,(int)($args['posts_per_page']??100)); $this->max_num_pages=(int)ceil(count($all)/$size); $this->posts=array_slice($all,(max(1,(int)($args['paged']??1))-1)*$size,$size); }
+} }
 // ---- Load the Partner Programme Plugin ----
 
 $plugin_dir = dirname( __DIR__ ) . '/wp-content/mu-plugins/softkom-partner-programme.php';
@@ -887,7 +891,8 @@ assert_check( "Commission estimate returns 0 for none basis", $estimate_none_val
 $partner_with_projects = create_synthetic_partner( array(
 	'post_title' => 'Partner With Projects',
 	'contact' => 'projects@test.com',
-	'email' => 'projects@test.com',
+	'email' => 'partner@test.com',
+ 'review_status'=>'approved', 'vetting_verified'=>'1', 'portal_user_id'=>$test_user_id,
 	'partner_kind' => 'delivery',
 	'experience' => '5 years',
 ) );
@@ -995,7 +1000,7 @@ assert_check( "CRM lead can be unlinked", $unlinked_crm === 0 );
 $dashboard_user_id = $test_user_id;  // subscriber user we set up
 setup_test_partner_user( $dashboard_user_id );
 
-$dashboard_html = do_shortcode( '[softkom_partner_dashboard]' );
+$dashboard_html = softkom_partner_private_dashboard();
 $dashboard_has_projects = strpos( $dashboard_html, 'Your allocated projects' ) !== false;
 assert_check( "Partner dashboard shows allocated projects for subscriber", $dashboard_has_projects );
 
@@ -1017,7 +1022,9 @@ $suspended_partner_id = create_synthetic_partner( array(
 
 // The dashboard should deny access to suspended partner
 // softkom_partner_private_dashboard checks review_status !== 'approved'
-$dashboard_html_suspended = do_shortcode( '[softkom_partner_dashboard]' );
+update_post_meta($partner_with_projects,'review_status','suspended');
+$dashboard_html_suspended = softkom_partner_private_dashboard();
+update_post_meta($partner_with_projects,'review_status','approved');
 // Should not show "Your allocated projects" for suspended partner
 $suspended_access_denied = strpos( $dashboard_html_suspended, 'Your allocated projects' ) === false;
 assert_check( "Suspended partner immediate access revocation logic correct", $suspended_access_denied );
