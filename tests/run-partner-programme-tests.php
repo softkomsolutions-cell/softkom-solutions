@@ -456,6 +456,12 @@ if ( ! function_exists( 'current_time' ) ) {
 	}
 }
 
+if (!function_exists('get_post_status')) {
+ function get_post_status($id) { $p=get_post($id); return $p?$p->post_status:false; }
+}
+if (!function_exists('get_permalink')) {
+ function get_permalink($id) { return home_url('?p='.(int)$id); }
+}
 // ---- Load the Partner Programme Plugin ----
 
 $plugin_dir = dirname( __DIR__ ) . '/wp-content/mu-plugins/softkom-partner-programme.php';
@@ -661,9 +667,7 @@ assert_check( "Partner form gated without published privacy policy", $privacy_re
 // Set up a published privacy policy page
 update_option( 'wp_page_for_privacy_policy', 1 );
 // Mock the privacy policy page as published
-$mock_meta[1] = array(
-	'_status' => 'publish',
-);
+$mock_posts[1] = (object) array('ID'=>1,'post_type'=>'page','post_status'=>'publish','post_title'=>'Privacy policy');
 $privacy_ready_after = softkom_partner_privacy_ready();
 assert_check( "Partner form available with published privacy policy", $privacy_ready_after === true );
 
