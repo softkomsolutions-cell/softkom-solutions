@@ -51,7 +51,7 @@ if ( ! function_exists( 'wp_verify_nonce' ) ) {
 if ( ! function_exists( 'wp_die' ) ) {
 	function wp_die( $title = '', $message = '', $params = array() ) {
 		// In test environment, throw an exception to mark test failure
-		throw new WP_Error( 'test_die', $title . ': ' . $message, $params );
+		throw new RuntimeException( $title . ': ' . $message, (int)($params['response'] ?? 500) );
 	}
 }
 if ( ! function_exists( 'absint' ) ) {
@@ -462,6 +462,11 @@ if (!function_exists('get_post_status')) {
 if (!function_exists('get_permalink')) {
  function get_permalink($id) { return home_url('?p='.(int)$id); }
 }
+class SK_Test_Redirect extends RuntimeException {}
+if (!function_exists('wp_salt')) { function wp_salt($scheme='auth') { return 'synthetic-test-only-'.$scheme; } }
+if (!function_exists('wp_mail')) { function wp_mail(...$args) { return true; } }
+if (!function_exists('wp_safe_redirect')) { function wp_safe_redirect($url,$status=302) { throw new SK_Test_Redirect($url,$status); } }
+$_SERVER['REQUEST_METHOD']='POST';
 // ---- Load the Partner Programme Plugin ----
 
 $plugin_dir = dirname( __DIR__ ) . '/wp-content/mu-plugins/softkom-partner-programme.php';
@@ -486,7 +491,7 @@ function assert_check( $description, $condition ) {
 			$failed++;
 			echo sprintf( "[FAIL] Check %2d: %s\n", $check_num, $description );
 		}
-	} catch ( WP_Error $e ) {
+	} catch ( RuntimeException $e ) {
 		$failed++;
 		echo sprintf( "[FAIL] Check %2d: %s (WP_Error: %s)\n", $check_num, $description, $e->getMessage() );
 	}
@@ -700,8 +705,10 @@ $_POST = array(
 try {
 	check_admin_referer( 'softkom_partner_apply', 'softkom_partner_apply' );
 	softkom_partner_apply();
-	$application_succeeded = true;
-} catch ( WP_Error $e ) {
+	$application_succeeded = false;
+} catch ( SK_Test_Redirect $e ) {
+ $application_succeeded = $e->getCode()===303 && strpos($e->getMessage(),'partner_received=1')!==false;
+} catch ( RuntimeException $e ) {
 	$application_succeeded = false;
 }
 assert_check( "Valid partner application submits successfully", $application_succeeded );
@@ -726,9 +733,9 @@ $_POST = array(
 try {
 	check_admin_referer( 'softkom_partner_apply', 'softkom_partner_apply' );
 	softkom_partner_apply();
-	$consent_missing_failed = true;  // Should have thrown
-} catch ( WP_Error $e ) {
-	$consent_missing_failed = $e->getMessage() !== '';  // wp_die was called
+	$consent_missing_failed = false;
+} catch ( RuntimeException $e ) {
+	$consent_missing_failed = $e->getCode()===400;
 }
 assert_check( "Application rejected when consent missing", $consent_missing_failed );
 
@@ -745,9 +752,9 @@ $_POST = array(
 try {
 	check_admin_referer( 'softkom_partner_apply', 'softkom_partner_apply' );
 	softkom_partner_apply();
-	$honeypot_filled_failed = true;
-} catch ( WP_Error $e ) {
-	$honeypot_filled_failed = strpos( $e->getMessage(), 'website_check' ) !== false || strpos( $e->getMessage(), 'Invalid' ) !== false;
+	$honeypot_filled_failed = false;
+} catch ( RuntimeException $e ) {
+	$honeypot_filled_failed = $e->getCode()===400;
 }
 assert_check( "Application rejected when honeypot filled", $honeypot_filled_failed );
 
@@ -769,9 +776,9 @@ $_POST = array(
 try {
 	check_admin_referer( 'softkom_partner_apply', 'softkom_partner_apply' );
 	softkom_partner_apply();
-	$repeat_failed = true;
-} catch ( WP_Error $e ) {
-	$repeat_failed = strpos( $e->getMessage(), 'wait' ) !== false || strpos( $e->getMessage(), 'again' ) !== false;
+	$repeat_failed = false;
+} catch ( RuntimeException $e ) {
+	$repeat_failed = $e->getCode()===429;
 }
 assert_check( "Application rejected for repeated submission", $repeat_failed );
 
