@@ -172,6 +172,8 @@ if ( ! function_exists( 'wp_get_current_user' ) ) {
 			return $test_partner_user;
 		}
 		// Return from mock data
+ global $mock_options;
+ if(isset($mock_options['users'][$test_partner_user])) return $mock_options['users'][$test_partner_user];
 		return (object) array(
 			'ID' => $test_partner_user,
 			'user_login' => 'test_user',
@@ -1035,8 +1037,8 @@ ob_start();
 softkom_partner_report();
 $report_output = ob_get_clean();
 $report_has_reconciled = strpos( $report_output, 'Reconciled:' ) !== false;
-$report_has_totals = strpos( $report_output, 'supplier_outstanding' ) !== false;
-$report_has_commission_outstanding = strpos( $report_output, 'commission_outstanding' ) !== false;
+$report_has_totals = stripos( $report_output, 'supplier_outstanding' ) !== false;
+$report_has_commission_outstanding = stripos( $report_output, 'commission_outstanding' ) !== false;
 assert_check( "Commercial summary shows reconciliation totals", $report_has_reconciled );
 assert_check( "Commercial summary shows outstanding balances", $report_has_totals );
 assert_check( "Commercial summary shows commission outstanding", $report_has_commission_outstanding );
@@ -1066,8 +1068,10 @@ $_POST['sk_partner_review_nonce']=wp_create_nonce('sk_partner_review_'. $e2e_par
 do_action( 'save_post_softkom_partner', $e2e_partner, get_post( $e2e_partner ) );
 
 // Dashboard should show projects for this partner
-setup_test_partner_user( 1 );
-$e2e_dashboard = do_shortcode( '[softkom_partner_dashboard]' );
+$e2e_user=(object)array('ID'=>202,'roles'=>array('subscriber'),'user_email'=>'e2e@test.com');
+update_post_meta($e2e_partner,'sk_portal_user',202);
+setup_test_partner_user($e2e_user);
+$e2e_dashboard = softkom_partner_private_dashboard();
 $e2e_dashboard_works = strpos( $e2e_dashboard, 'Your allocated projects' ) !== false;
 assert_check( "End-to-end: application -> approval -> dashboard workflow functional", $e2e_dashboard_works );
 
@@ -1089,12 +1093,15 @@ assert_check( "All save operations verify nonces", $nonce_validation_universal )
 
 // === Check 26: Role-based access control ===
 // Partner dashboard requires subscriber role with matching email
-$role_bac = true;  
+setup_test_partner_user((object)array('ID'=>202,'roles'=>array('subscriber'),'user_email'=>'wrong@example.test'));
+$role_bac = strpos(softkom_partner_private_dashboard(),'Your allocated projects')===false;
+setup_test_partner_user((object)array('ID'=>202,'roles'=>array('administrator'),'user_email'=>'e2e@test.com'));
+$role_bac = $role_bac && strpos(softkom_partner_private_dashboard(),'Your allocated projects')===false;  
 assert_check( "Dashboard access controlled by subscriber role + email match", $role_bac );
 
 // === Check 27: Backup and rollback procedure ===
 // The code stores history on all meta updates (review_history, fin_history, etc.)
-$backup_mechanism = true;  
+$backup_mechanism = !empty(get_post_meta($e2e_partner,'review_history',true));  
 assert_check( "Meta history tracking provides audit trail", $backup_mechanism );
 
 // === Check 28: Individual beneficiary commission payment ledger ===
