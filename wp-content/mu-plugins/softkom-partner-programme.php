@@ -8,7 +8,7 @@ add_action('init', function () {
  register_post_type('softkom_partner', [
  'label'=>'Partner Applications','public'=>false,'show_ui'=>true,
  'show_in_rest'=>false,'supports'=>['title'],
- 'capability_type'=>'post','map_meta_cap'=>true,
+ 'capability_type'=>'post','map_meta_cap'=>false,
  'capabilities'=>array_fill_keys(['edit_posts','edit_others_posts','publish_posts','read_private_posts','delete_posts','edit_post','read_post','delete_post','create_posts','edit_private_posts','edit_published_posts','delete_private_posts','delete_published_posts','delete_others_posts'],'manage_options')
  ]);
 });
@@ -209,7 +209,7 @@ add_action('save_post_softkom_partner',function($id){
 add_action('init',function(){
  register_post_type('softkom_delivery',[
  'label'=>'Partner Projects','public'=>false,'show_ui'=>true,'show_in_rest'=>false,'supports'=>['title'],
- 'map_meta_cap'=>true,'capabilities'=>array_fill_keys(['edit_posts','edit_others_posts','publish_posts','read_private_posts','delete_posts','edit_post','read_post','delete_post','create_posts','edit_private_posts','edit_published_posts','delete_private_posts','delete_published_posts','delete_others_posts'],'manage_options')
+ 'map_meta_cap'=>false,'capabilities'=>array_fill_keys(['edit_posts','edit_others_posts','publish_posts','read_private_posts','delete_posts','edit_post','read_post','delete_post','create_posts','edit_private_posts','edit_published_posts','delete_private_posts','delete_published_posts','delete_others_posts'],'manage_options')
  ]);
 });
 add_action('add_meta_boxes_softkom_delivery',function(){
