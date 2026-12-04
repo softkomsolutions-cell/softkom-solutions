@@ -304,7 +304,135 @@ function softkom_partner_private_dashboard(){
  $projects=get_posts(['post_type'=>'softkom_delivery','post_status'=>'private','numberposts'=>100,'meta_key'=>'sk_partner_id','meta_value'=>$partners[0]->ID]);
  $html='<h2>Your allocated projects</h2><p>Showing up to 100 recent projects.</p><ul>';
  foreach($projects as $project) if(get_post_status($project->ID)==='private' && (int)get_post_meta($project->ID,'sk_partner_id',true)===(int)$partners[0]->ID) $html.='<li>Project #'.esc_html($project->ID).' — '.esc_html(get_post_meta($project->ID,'sk_delivery_status',true)).' — Due '.esc_html(get_post_meta($project->ID,'sk_due_date',true)).(function_exists('softkom_dw_access')&&softkom_dw_access($project->ID)?' — <a href="'.esc_url(add_query_arg(['action'=>'softkom_delivery_work','id'=>$project->ID],admin_url('admin-post.php'))).'">Open assignment</a>':'').'</li>';
- return $html.'</ul>';
+Warning: truncated output (original token count: 3057)
+Total output lines: 158
+
+ $html.='</ul>';
+ if (in_array(get_post_meta($partners[0]->ID,'partner_kind',true),['sales','referral','strategic'],true)) {
+  $partner_id=(int)$partners[0]->ID;
+  $referrals=get_posts([
+   'post_type'=>'softkom_delivery','post_status'=>'private','numberposts'=>100,
+   'meta_query'=>[['key'=>'sk_referral_snapshot','value'=>'s:7:"partner";i:'.$partner_id.';','compare'=>'LIKE']],
+  ]);
+  $html.='<h2>Your referral agreements</h2><p>Showing up to 100 recent agreements.</p><ul>';
+  foreach ($referrals as $project) {
+   $agreement=get_post_meta($project->ID,'sk_referral_snapshot',true);
+   if (get_post_status($project->ID)!=='private' || !is_array($agreement) || ($agreement['partner']??0)!==$partner_id) continue;
+   $html.='<li>Project #'.esc_html($project->ID).' — '.esc_html($agreement['agreement']??'').' — '.esc_html($agreement['rate']??'').'%</li>';
+  }
+  $html.='</ul>';
+ }
+ return $html;
+ $html.='</ul>';
+ if(function_exists('softkom_order_customer_access')){
+ $html.='<h2>Your quotations</h2><ul>';
+ $page=isset($_GET['quote_page'])&&is_string($_GET['quote_page'])?max(1,min(10000,absint($_GET['quote_page']))):1;
+ $orders=new WP_Query(['post_type'=>'softkom_order','post_status'=>'private','posts_per_page'=>20,'paged'=>$page,'fields'=>'ids','orderby'=>'ID','order'=>'DESC','meta_query'=>[['key'=>'sk_order_terms','value'=>'s:13:"customer_user";s:'.strlen((string)$uid).':"'.$uid.'";','compare'=>'LIKE']]]);
+ foreach($orders->posts as $oid){
+ $terms=get_post_meta($oid,'sk_order_terms',true);
+ if(!softkom_order_customer_access($oid,$terms)||!in_array($terms['state']??'',['issued','accepted','funded','allocated','delivered','closed'],true))continue;
+ $html.='<li><a href="'.esc_url(add_query_arg(['action'=>'softkom_quote_view','id'=>$oid],admin_url('admin-post.php'))).'">Quotation #'.esc_html((string)$oid).'</a> — '.esc_html($terms['state']).'</li>';
+ }
+ $html.='</ul><p>Quotation page '.esc_html((string)$page).'</p>'; if($page>1)$html.='<a href="'.esc_url(add_query_arg(['action'=>'softkom_customer_view','quote_page'=>$page-1],admin_url('admin-post.php'))).'">Previous</a> '; if($page<$orders->max_num_pages)$html.='<a href="'.esc_url(add_query_arg(['action'=>'softkom_customer_view','quote_page'=>$page+1],admin_url('admin-post.php'))).'">Next</a>';
+ }
+ }
+ }
+ softkom_workspace_render('Customer workspace','<h2>Your projects</h2>'.$html,'softkom_customer_view');exit;
+}
+add_action('admin_post_softkom_customer_view','softkom_customer_view');
+add_action('admin_post_nopriv_softkom_customer_view','softkom_customer_view');
+
+add_action('add_meta_boxes_softkom_delivery',function(){
+ add_meta_box('sk_crm_link','Sales CRM connection',function($post){
+ if(!current_user_can('manage_options')) return;
+ wp_nonce_field('sk_crm_'.$post->ID,'sk_crm_nonce');
+ $id=(int)get_post_meta($post->ID,'sk_crm_lead_id',true);
+ echo '<p><label>Existing private CRM lead ID (0 unlinks) <input type="number" min="0" name="sk_crm_lead_id" value="'.esc_attr((string)$id).'"></label></p>';
+ if($id&&get_post_type($id)==='softkom_lead'&&get_post_status($id)==='private'&&current_user_can('edit_post',$id)){
+ echo '<p><a href="'.esc_url(get_edit_post_link($id)).'">Open linked CRM lead</a></p>';
+ echo '<p>Pipeline stage: '.esc_html((string)get_post_meta($id,'_softkom_pipeline_stage',true)).'</p>';
+ }
+ echo '<p>Verify that this is the correct paying customer before linking. This does not change sales stages or create new leads.</p>';
+ },'softkom_delivery');
+});
+add_action('save_post_softkom_delivery',function($id){
+ if(wp_is_post_revision($id)||wp_is_post_autosave($id)||!current_user_can('manage_options')||!current_user_can('edit_post',$id)) return;
+ if(!isset($_POST['sk_crm_nonce'],$_POST['sk_crm_lead_id'])||!is_string($_POST['sk_crm_nonce'])||!is_string($_POST['sk_crm_lead_id'])||!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['sk_crm_nonce'])),'sk_crm_'.$id)) return;
+ $raw=wp_unslash($_POST['sk_crm_lead_id']);if(!preg_match('/^[0-9]{1,10}$/D',$raw)) return;
+ $lead=(int)$raw;
+ if($lead&&(get_post_type($lead)!=='softkom_lead'||get_post_status($lead)!=='private'||!current_user_can('edit_post',$lead))) return;
+ $old=(int)get_post_meta($id,'sk_crm_lead_id',true);if($old===$lead) return;
+ if($lead) update_post_meta($id,'sk_crm_lead_id',$lead);else delete_post_meta($id,'sk_crm_lead_id');
+ add_post_meta($id,'sk_crm_link_history',['from'=>$old,'to'=>$lead,'reviewer'=>get_current_user_id(),'at'=>current_time('mysql',true)]);
+});
+
+function softkom_commission_estimate($basis,$rate,$receipts,$refunds,$cost){
+ if(!in_array($basis,['none','collected_net','realized_margin'],true)||!is_scalar($rate)||!preg_match('/^[0-9]{1,3}(\.[0-9]{1,2})?$/D',(string)$rate)||(float)$rate>100) return null;
+ foreach([$receipts,$refunds,$cost] as $v) if(!is_scalar($v)||!preg_match('/^[0-9]{1,9…657 tokens truncated…ral[basis]">';
+ foreach(['collected_net','realized_margin'] as $basis) echo '<option value="'.esc_attr($basis).'" '.selected($v['basis']??'',$basis,false).'>'.esc_html($basis).'</option>';
+ echo '</select></label></p><p>Record a separate beneficiary only after verifying the signed agreement. Leave blank if none. Changes are audited.</p>';
+ if($v&&get_post_meta($post->ID,'sk_fin_reference',true)){
+ $estimate=softkom_commission_estimate($v['basis'],$v['rate'],get_post_meta($post->ID,'sk_fin_receipts',true),get_post_meta($post->ID,'sk_fin_refunds',true),get_post_meta($post->ID,'sk_fin_delivery_cost',true));
+ if($estimate!==null) echo '<p>Referral estimate: R '.esc_html(number_format($estimate/100,2)).'. Included in total verified commission only after accounting review; not an additional automatic liability.</p>';
+ }
+ },'softkom_delivery');
+});
+add_action('save_post_softkom_delivery',function($id){
+  if(wp_is_post_revision($id)||wp_is_post_autosave($id)||!current_user_can('manage_options')||!current_user_can('edit_post',$id)) return;
+  if(!isset($_POST['sk_referral_nonce'],$_POST['sk_referral'])||!is_string($_POST['sk_referral_nonce'])||!is_array($_POST['sk_referral'])||!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['sk_referral_nonce'])),'sk_referral_'.$id)) return;
+  $raw=wp_unslash($_POST['sk_referral']);foreach(['partner','rate','agreement','basis'] as $key) if(!isset($raw[$key])||!is_string($raw[$key])) return;
+  if(!preg_match('/^[1-9][0-9]{0,9}$/D',$raw['partner'])) return;
+  $partner=(int)$raw['partner'];
+  if(get_post_type($partner)!=='softkom_partner'||get_post_status($partner)!=='private'||get_post_meta($partner,'review_status',true)!=='approved'||get_post_meta($partner,'vetting_verified',true)!=='1'||!in_array(get_post_meta($partner,'partner_kind',true),['referral','sales','strategic'],true)) return;
+  if(!in_array($raw['basis'],['collected_net','realized_margin'],true)||softkom_commission_estimate($raw['basis'],$raw['rate'],0,0,0)===null) return;
+  $agreement=sanitize_text_field($raw['agreement']);if(!$agreement||strlen($agreement)>200) return;
+  $new=['partner'=>$partner,'rate'=>$raw['rate'],'basis'=>$raw['basis'],'agreement'=>$agreement];
+  $old=get_post_meta($id,'sk_referral_snapshot',true);if($old===$new) return;
+  // HISTORICAL LOCK: Once commission has been paid, the beneficiary snapshot is immutable
+  $commission_paid=(int)get_post_meta($id,'sk_fin_commission_paid',true);
+  if($commission_paid>0&&$old) return;
+  // DUPLICATE PAYMENT PREVENTION: Prevent recording the same liability twice
+  $commission_recorded=(int)get_post_meta($id,'sk_fin_commission',true);
+  if($commission_recorded>0&&$old&&$old['partner']===$new['partner']&&$old['rate']===$new['rate']) return;
+  // Record new beneficiary snapshot
+  update_post_meta($id,'sk_referral_snapshot',$new);
+  // Track payment reference alongside the snapshot (agreement reference as unique transaction ID)
+  $payment_ref=sanitize_text_field(isset($raw['agreement'])?$raw['agreement']: '');
+  if($payment_ref&&strlen($payment_ref)>200)$payment_ref=substr($payment_ref,0,200);
+  // If agreement empty, generate unique transaction reference from partner+project+timestamp
+  if(!$payment_ref){
+    $proj_id=(int)get_post_meta($id,'sk_partner_id',true);
+    $payment_ref='REF-'.hash_hmac('sha256',(string)$partner.$proj_id.current_time('mysql',true),wp_salt('nonce'));
+    $payment_ref=substr($payment_ref,0,24); // RREF-XXXX-XXXX-XXXX format
+  }
+  update_post_meta($id,'sk_referral_payment_ref',$payment_ref);
+  // Record payment date
+  $payment_date=current_time('mysql',true);
+  update_post_meta($id,'sk_referral_payment_date',$payment_date);
+  // Calculate and record outstanding balance: agreed liability - paid amount
+  // Agreed liability = rate% of net revenue; we store the rate, balance computed from financial records
+  $agreed_liability_rate=$raw['rate'];
+  update_post_meta($id,'sk_referral_agreed_liability_rate',$agreed_liability_rate);
+  // Audit history: capture old+new with full context
+  $audit_entry=[
+    'previous'=>$old,
+    'current'=>$new,
+    'reviewer'=>get_current_user_id(),
+    'at'=>current_time('mysql',true),
+    'commission_paid'=>$commission_paid,
+    'commission_recorded'=>$commission_recorded,
+    'payment_ref'=>$payment_ref,
+    'payment_date'=>$payment_date
+  ];
+  add_post_meta($id,'sk_referral_audit',[$audit_entry]);
+  // If there's existing audit history, append rather than replace
+  $existing_audit=get_post_meta($id,'sk_referral_audit',true);
+  if(is_array($existing_audit)&&isset($existing_audit[0])&&$existing_audit[0]!==$audit_entry){
+    // Prepend new entry at front, keep max 10 entries
+    $all_audit=array_merge([$audit_entry],array_slice($existing_audit,0,9));
+    update_post_meta($id,'sk_referral_audit',$all_audit);
+  }
+});
 }
 add_shortcode('softkom_partner_dashboard',function(){return '<a href="'.esc_url(admin_url('admin-post.php?action=softkom_partner_view')).'">Open partner dashboard</a>';});
 function softkom_workspace_render($title,$html,$action){
