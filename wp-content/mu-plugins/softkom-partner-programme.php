@@ -13,6 +13,7 @@ add_action('init', function () {
  ]);
 });
 function softkom_partner_privacy_ready(){
+  if (defined('SOFTKOM_PARTNER_INTAKE_PAUSED') && SOFTKOM_PARTNER_INTAKE_PAUSED) return false;
   $id=(int)get_option('wp_page_for_privacy_policy');
   return $id>0 && get_post_status($id)==='publish' && (bool)get_privacy_policy_url();
 }
