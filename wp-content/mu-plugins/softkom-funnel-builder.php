@@ -15,7 +15,7 @@ add_action( 'save_post_page', 'softkom_builder_save_followups' );
 
 function softkom_builder_menu() {
 	if ( post_type_exists( 'softkom_campaign' ) ) {
-		add_submenu_page( 'softkom-funnel', 'Funnel Builder', 'Funnel Builder', 'edit_pages', 'softkom-funnel-builder', 'softkom_builder_render' );
+		add_submenu_page( 'edit.php?post_type=softkom_campaign', 'Funnel Builder', 'Funnel Builder', 'edit_pages', 'softkom-funnel-builder', 'softkom_builder_render' );
 	}
 }
 
