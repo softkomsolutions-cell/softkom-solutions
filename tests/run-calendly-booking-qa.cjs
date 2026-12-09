@@ -14,6 +14,9 @@ function createFixture(dataLayer) {
     const frameWindow = {};
     const iframe = { contentWindow: frameWindow };
     const fallback = {};
+    const enquiry = {
+        addEventListener(type, callback) { pageEvents['enquiry:' + type] = callback; }
+    };
     const status = {};
     let widget;
     const frame = {
@@ -23,8 +26,9 @@ function createFixture(dataLayer) {
     const dialog = {
         open: false,
         showModal() { this.open = true; },
+        close() { this.open = false; pageEvents.close(); },
         addEventListener(type, callback) { pageEvents[type] = callback; },
-        querySelector() { return fallback; }
+        querySelector(selector) { return selector === '[data-softkom-booking-enquiry]' ? enquiry : fallback; }
     };
     const document = {
         readyState: 'complete',
@@ -61,6 +65,14 @@ async function main() {
     assert.equal(JSON.stringify(approved.conversions), JSON.stringify([
         ['event', 'calendly_booking_completed', { page_path: '/assessment/' }]
     ]));
+    const enquiryClick = approved.pageEvents['enquiry:click'];
+    enquiryClick({ button: 0, ctrlKey: true });
+    assert.equal(approved.dialog.open, true);
+    enquiryClick({ button: 0, defaultPrevented: true });
+    assert.equal(approved.dialog.open, true);
+    enquiryClick({ button: 0, preventDefault() { assert.fail('The enquiry link must navigate normally.'); } });
+    assert.equal(approved.dialog.open, false);
+    assert.equal(approved.conversions.length, 1);
 
     const denied = createFixture([
         ['consent', 'default', { analytics_storage: 'granted' }],
@@ -79,7 +91,7 @@ async function main() {
     assert.equal(click.prevented, undefined);
     assert.equal(direct.conversions[0][1], 'calendly_click');
 
-    console.log('Calendly QA passed: trusted iframe, confirmed booking, deduplication, consent, and direct-link fallback.');
+    console.log('Calendly QA passed: trusted iframe, confirmed booking, deduplication, consent, direct booking and enquiry fallbacks.');
 }
 
 main().catch(error => { console.error(error); process.exitCode = 1; });

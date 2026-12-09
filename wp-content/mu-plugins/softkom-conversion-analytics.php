@@ -24,6 +24,7 @@ add_action( 'wp_footer', function () {
         <form method="dialog"><button autofocus type="submit">Close</button></form>
       </header>
       <p><a href="https://calendly.com/softkomsolutions/30mins" target="_blank" rel="noopener noreferrer" data-softkom-booking-fallback>Open Calendly directly</a></p>
+      <p>No suitable time? <a href="<?php echo esc_url( home_url( '/#contact' ) ); ?>" data-softkom-booking-enquiry>Send an enquiry</a>.</p>
       <p id="softkom-booking-status" role="status" hidden></p>
       <div id="softkom-booking-frame"></div>
     </dialog>
@@ -112,6 +113,10 @@ add_action( 'wp_footer', function () {
 
       window.softkomOpenCalendly = openBooking;
       if (booking) {
+        booking.querySelector('[data-softkom-booking-enquiry]').addEventListener('click', function (event) {
+          if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey &&
+              !event.shiftKey && !event.altKey) booking.close();
+        });
         booking.addEventListener('close', function () {
           if (booking.open) return;
           bookingFrame.replaceChildren();
