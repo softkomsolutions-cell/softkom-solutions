@@ -50,7 +50,7 @@ the displayed GA4 date range manually when the two differ.
    with an administrator and an editor. Confirm that the editor is denied via a direct
    dashboard URL and that an administrator's refresh POST requires a valid nonce.
 3. Enter the private provider configuration using the staging site path. Queue a refresh.
-   For WP-CLI, use `wp --path=<staging-root> cron event run softkom_reporting_refresh`.
+   For WP-CLI, use `wp --path=<staging-root> eval 'Softkom\Reporting\refresh();'`. This runs the report without consuming the scheduled event.
    Confirm all four source statuses and compare the same labeled windows against
    Search Console Performance (Web, site totals and selected pages), GA4 (hostname,
    channel and event filters), WordPress leads, and Calendly's scheduled and canceled
