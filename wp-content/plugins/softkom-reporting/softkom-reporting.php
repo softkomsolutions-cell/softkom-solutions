@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Softkom Reporting
  * Description: Administrator reporting for Google Search Console, GA4, WordPress leads and Calendly.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires PHP: 7.4
  */
 
@@ -35,6 +35,7 @@ function config() {
 		'google_file' => (string) setting( 'GOOGLE_KEY_FILE' ),
 		'calendly_file' => (string) setting( 'CALENDLY_TOKEN_FILE' ),
 		'event_type' => (string) setting( 'CALENDLY_EVENT_TYPE' ),
+		'calendly_url' => (string) setting( 'CALENDLY_SCHEDULING_URL', 'https://calendly.com/darren-softkomsolutions/30min' ),
 		'excluded_leads' => array_map( 'absint', (array) setting( 'EXCLUDED_LEAD_IDS', array() ) ),
 		'pages' => function_exists( 'softkom_search_money_pages' ) ? softkom_search_money_pages() : array(),
 	);
@@ -250,8 +251,9 @@ function calendly( $config, $range ) {
 	}
 	$event_type = 'https://api.calendly.com/event_types/' . strtolower( $config['event_type'] );
 	$type = request( $event_type, 'Calendly consultation event type', $token );
-	if ( 'https://calendly.com/softkomsolutions/30mins' !== untrailingslashit( $type['resource']['scheduling_url'] ?? '' ) ) {
-		throw new \RuntimeException( 'Calendly event type does not match the website consultation link.' );
+	$expected_url = untrailingslashit( $config['calendly_url'] );
+	if ( '' === $expected_url || $expected_url !== untrailingslashit( $type['resource']['scheduling_url'] ?? '' ) ) {
+		throw new \RuntimeException( 'Calendly event type does not match the configured consultation link.' );
 	}
 	$zone = new \DateTimeZone( 'Africa/Johannesburg' );
 	$start = new \DateTimeImmutable( $range['start'], $zone );
@@ -315,7 +317,7 @@ function source_hash( $source, $config ) {
 		'Search Console' => array( 'search_site', 'ga_host', 'google_file', 'pages' ),
 		'GA4' => array( 'ga_property', 'ga_host', 'google_file', 'pages' ),
 		'WordPress leads' => array( 'excluded_leads' ),
-		'Calendly' => array( 'calendly_file', 'event_type' ),
+		'Calendly' => array( 'calendly_file', 'event_type', 'calendly_url' ),
 	);
 	return hash( 'sha256', wp_json_encode( array_intersect_key( $config, array_flip( $keys[ $source ] ) ) ) );
 }

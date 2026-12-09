@@ -12,7 +12,7 @@ It reads existing lead records and provider reports. It adds no public endpoints
   Obtain the numeric GA4 property ID from property settings. The web stream measurement ID is a separate identifier.
 - Create a Calendly personal access token for the user who owns the website's 30-minute consultation.
   Use the `users:read`, `event_types:read`, and `scheduled_events:read` scopes. Find the consultation
-  event type via List User Event Types, matching `https://calendly.com/softkomsolutions/30mins`.
+  event type via List User Event Types, matching `https://calendly.com/darren-softkomsolutions/30min`.
   Use the UUID from the event type API URI.
 - Place the service account JSON and the Calendly token in separate files outside all document roots,
   owned by the WordPress PHP account with permissions `0600`. Store only the token text in its file.
@@ -31,6 +31,7 @@ define( 'SOFTKOM_REPORTING_GA4_PROPERTY', 'NUMERIC_PROPERTY_ID' );
 define( 'SOFTKOM_REPORTING_GA4_HOST', 'softkomsolutions.com' );
 define( 'SOFTKOM_REPORTING_CALENDLY_TOKEN_FILE', '/home/ACCOUNT/private-reporting/calendly.token' );
 define( 'SOFTKOM_REPORTING_CALENDLY_EVENT_TYPE', 'EVENT_TYPE_UUID' );
+define( 'SOFTKOM_REPORTING_CALENDLY_SCHEDULING_URL', 'https://calendly.com/darren-softkomsolutions/30min' );
 define( 'SOFTKOM_REPORTING_EXCLUDED_LEAD_IDS', array() );
 ```
 

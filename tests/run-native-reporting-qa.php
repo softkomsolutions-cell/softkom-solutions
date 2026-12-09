@@ -90,6 +90,7 @@ try {
 $uuid = 'deadcafe-1234-5678-9876-112233445566';
 $type_url = 'https://api.calendly.com/event_types/' . $uuid;
 $config['event_type'] = $uuid;
+$config['calendly_url'] = 'https://calendly.com/darren-softkomsolutions/30min/';
 $config['calendly_file'] = tempnam( sys_get_temp_dir(), 'reporting-test-' );
 file_put_contents( $config['calendly_file'], $token );
 chmod( $config['calendly_file'], 0600 );
@@ -101,7 +102,7 @@ $calendly_http = static function ( $pre, $args, $url ) use ( $type_url, $token )
 	if ( 'https://api.calendly.com/users/me' === $url ) {
 		$data = array( 'resource' => array( 'uri' => 'https://api.calendly.com/users/deadcafe-1234-5678-9876-112233445566' ) );
 	} elseif ( $type_url === $url ) {
-		$data = array( 'resource' => array( 'scheduling_url' => 'https://calendly.com/softkomsolutions/30mins' ) );
+		$data = array( 'resource' => array( 'scheduling_url' => 'https://calendly.com/darren-softkomsolutions/30min' ) );
 	} else {
 		parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $query );
 		$event = array( 'uri' => 'test-active', 'event_type' => $type_url, 'status' => 'active', 'start_time' => '2026-11-01T08:00:00Z' );
@@ -119,6 +120,14 @@ add_filter( 'pre_http_request', $calendly_http, 10, 3 );
 try {
 	softkom_reporting_qa( array( 'active' => 1, 'canceled' => 1 ) === Reporting\calendly( $config, $range ),
 		'Calendly follows pagination and filters the event type, local date boundaries and duplicate rows' );
+	$config['calendly_url'] = 'https://calendly.com/softkomsolutions/30mins';
+	try {
+		Reporting\calendly( $config, $range );
+		throw new LogicException( 'Calendly accepted the wrong consultation URL.' );
+	} catch ( RuntimeException $error ) {
+		softkom_reporting_qa( false !== strpos( $error->getMessage(), 'configured consultation link' ),
+			'Calendly rejects an event that has the wrong scheduling URL' );
+	}
 } finally {
 	remove_filter( 'pre_http_request', $calendly_http, 10 );
 	unlink( $config['calendly_file'] );
