@@ -34,7 +34,8 @@ wp-config.php.*
 /wp-content/debug.log
 
 # Third-party plugins
-/wp-content/plugins/
+/wp-content/plugins/*
+!/wp-content/plugins/softkom-reporting/
 
 # Themes: ignore all except Softkom V3
 /wp-content/themes/*
