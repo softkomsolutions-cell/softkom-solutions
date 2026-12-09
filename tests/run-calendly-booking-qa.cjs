@@ -5,7 +5,8 @@ const vm = require('node:vm');
 
 const plugin = fs.readFileSync(path.join(__dirname, '../wp-content/mu-plugins/softkom-conversion-analytics.php'), 'utf8');
 const script = plugin.match(/<script id="softkom-conversion-analytics">([\s\S]+?)<\/script>/)[1];
-const bookingUrl = 'https://calendly.com/softkomsolutions/30mins';
+const bookingUrl = 'https://calendly.com/darren-softkomsolutions/30min';
+const legacyBookingUrl = 'https://calendly.com/softkomsolutions/30mins';
 
 function createFixture(dataLayer) {
     const pageEvents = {};
@@ -14,6 +15,7 @@ function createFixture(dataLayer) {
     const frameWindow = {};
     const iframe = { contentWindow: frameWindow };
     const fallback = {};
+    const existingLink = { href: legacyBookingUrl + '/?utm_source=homepage#calendar' };
     const enquiry = {
         addEventListener(type, callback) { pageEvents['enquiry:' + type] = callback; }
     };
@@ -35,6 +37,7 @@ function createFixture(dataLayer) {
         getElementById(id) { return { 'softkom-booking': dialog, 'softkom-booking-frame': frame, 'softkom-booking-status': status }[id]; },
         createElement() { return { style: {}, isConnected: true, querySelector() { return this.iframe; } }; },
         addEventListener(type, callback) { pageEvents[type] = callback; },
+        querySelectorAll() { return [existingLink]; },
         querySelector() { return null; }
     };
     const window = {
@@ -44,13 +47,15 @@ function createFixture(dataLayer) {
         gtag(...event) { conversions.push(event); }
     };
     vm.runInNewContext(script, { document, window, URL });
-    return { pageEvents, windowEvents, conversions, frameWindow, fallback, dialog, window };
+    return { pageEvents, windowEvents, conversions, frameWindow, fallback, existingLink, dialog, window };
 }
 
 async function main() {
     const approved = createFixture([['consent', 'update', { analytics_storage: 'granted' }]]);
+    assert.equal(approved.existingLink.href, bookingUrl + '?utm_source=homepage#calendar');
     assert.equal(approved.window.softkomOpenCalendly('https://example.com/'), false);
-    assert.equal(approved.window.softkomOpenCalendly(bookingUrl + '?utm_source=softkom'), true);
+    assert.equal(approved.window.softkomOpenCalendly(legacyBookingUrl + '2'), false);
+    assert.equal(approved.window.softkomOpenCalendly(legacyBookingUrl + '?utm_source=softkom'), true);
     await Promise.resolve();
     assert.equal(approved.fallback.href, bookingUrl + '?utm_source=softkom');
     assert.equal(approved.dialog.open, true);
@@ -84,11 +89,12 @@ async function main() {
     assert.equal(denied.conversions.length, 0);
 
     const direct = createFixture([]);
-    const link = { href: bookingUrl, hasAttribute() { return false; }, matches() { return false; } };
+    const link = { href: legacyBookingUrl, hasAttribute() { return false; }, matches() { return false; } };
     const click = { target: { closest() { return link; } }, button: 0, preventDefault() { this.prevented = true; } };
     direct.dialog.showModal = undefined;
     direct.pageEvents.click(click);
     assert.equal(click.prevented, undefined);
+    assert.equal(link.href, bookingUrl);
     assert.equal(direct.conversions[0][1], 'calendly_click');
 
     console.log('Calendly QA passed: trusted iframe, confirmed booking, deduplication, consent, direct booking and enquiry fallbacks.');

@@ -335,7 +335,7 @@ function softkom_v3_process_assessment_submission() {
             'title' => 'Want a practical second opinion on your results?',
             'body'  => 'Book a free 30-minute review and we will help you identify the best first move. No obligation.',
             'label' => 'Book a Free 30-Minute Review',
-            'url'   => 'https://calendly.com/softkomsolutions/30mins',
+            'url'   => 'https://calendly.com/darren-softkomsolutions/30min',
         ),
     );
 
