@@ -14,8 +14,8 @@ add_action( 'wpforms_frontend_output', static function ( $form_data ) {
 	}
 	?>
 	<div class="softkom-project-enquiry-guidance">
-		<p><strong>Looking to hire Softkom for a project?</strong> Tell us which process or system you want to improve and what a good outcome would look like.</p>
-		<p>Please keep supplier pitches and unsolicited sales offers out of this form.</p>
+		<p><strong>Tell us about a project you want to hire Softkom for.</strong> In the message, include your company, what you need to build or improve, and the outcome you want.</p>
+		<p>Have a specific client referral or delivery opportunity? Use the <a href="<?php echo esc_url( admin_url( 'admin-post.php?action=softkom_partner_form' ) ); ?>">partner application</a> and describe your role. Please keep general supplier pitches out of this form.</p>
 	</div>
 	<?php
 } );
