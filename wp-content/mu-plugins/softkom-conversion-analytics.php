@@ -23,7 +23,8 @@ add_action( 'wp_footer', function () {
         <h2 id="softkom-booking-title">Book a strategy call</h2>
         <form method="dialog"><button autofocus type="submit">Close</button></form>
       </header>
-      <p><a href="https://calendly.com/softkomsolutions/30mins" target="_blank" rel="noopener noreferrer" data-softkom-booking-fallback>Open Calendly directly</a></p>
+      <p><a href="https://calendly.com/darren-softkomsolutions/30min" target="_blank" rel="noopener noreferrer" data-softkom-booking-fallback>Open Calendly directly</a></p>
+      <p>No suitable time? <a href="<?php echo esc_url( home_url( '/#contact' ) ); ?>" data-softkom-booking-enquiry>Send an enquiry</a>.</p>
       <p id="softkom-booking-status" role="status" hidden></p>
       <div id="softkom-booking-frame"></div>
     </dialog>
@@ -31,7 +32,8 @@ add_action( 'wp_footer', function () {
     (function () {
       'use strict';
       var calendlyOrigin = 'https://calendly.com';
-      var calendlyPath = '/softkomsolutions/30mins';
+      var calendlyPath = '/darren-softkomsolutions/30min';
+      var legacyCalendlyPath = '/softkomsolutions/30mins';
       var booking = document.getElementById('softkom-booking');
       var bookingFrame = document.getElementById('softkom-booking-frame');
       var bookingStatus = document.getElementById('softkom-booking-status');
@@ -85,10 +87,19 @@ add_action( 'wp_footer', function () {
         return widgetScript;
       }
 
+      function bookingDestination(url) {
+        var destination = new URL(url);
+        if (destination.origin !== calendlyOrigin) return null;
+        var path = destination.pathname.replace(/\/$/, '');
+        if (path !== calendlyPath && path !== legacyCalendlyPath) return null;
+        destination.pathname = calendlyPath;
+        return destination;
+      }
+
       function openBooking(url) {
         if (!booking || typeof booking.showModal !== 'function') return false;
-        var destination = new URL(url);
-        if (destination.origin !== calendlyOrigin || destination.pathname.replace(/\/$/, '') !== calendlyPath) return false;
+        var destination = bookingDestination(url);
+        if (!destination) return false;
         if (booking.open) return true;
         try { booking.showModal(); } catch (error) { return false; }
         scheduled = false;
@@ -112,6 +123,10 @@ add_action( 'wp_footer', function () {
 
       window.softkomOpenCalendly = openBooking;
       if (booking) {
+        booking.querySelector('[data-softkom-booking-enquiry]').addEventListener('click', function (event) {
+          if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey &&
+              !event.shiftKey && !event.altKey) booking.close();
+        });
         booking.addEventListener('close', function () {
           if (booking.open) return;
           bookingFrame.replaceChildren();
@@ -133,21 +148,26 @@ add_action( 'wp_footer', function () {
         var link = event.target && event.target.closest ? event.target.closest('a[href]') : null;
         if (!link || link.hasAttribute('data-softkom-booking-fallback')) return;
         try {
-          var url = new URL(link.href);
           if (link.matches('[data-assessment-next-step-link][href="#request-strategy-call"]')) {
             once('softkomAssessmentCalendlyTracked', function () {
               track('calendly_click', { page_path: window.location.pathname });
             });
             return;
           }
-          if (url.origin === calendlyOrigin && url.pathname.replace(/\/$/, '') === calendlyPath) {
+          var destination = bookingDestination(link.href);
+          if (destination) {
+            link.href = destination.href;
             track('calendly_click', { page_path: window.location.pathname });
             if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey &&
-                !event.shiftKey && !event.altKey && openBooking(url.href)) event.preventDefault();
+                !event.shiftKey && !event.altKey && openBooking(destination.href)) event.preventDefault();
           }
         } catch (e) {}
       }, true);
       function check() {
+        document.querySelectorAll('a[href^="' + calendlyOrigin + legacyCalendlyPath + '"]').forEach(function (link) {
+          var destination = bookingDestination(link.href);
+          if (destination) link.href = destination.href;
+        });
         var results = document.querySelector('[data-assessment-results]');
         if (results && !results.hidden && results.getClientRects().length) {
           once('softkomAssessmentCompletionTracked', function () {

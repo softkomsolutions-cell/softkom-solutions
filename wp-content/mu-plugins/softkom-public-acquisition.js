@@ -89,7 +89,7 @@
         }
 
         function openBookingCalendar() {
-            var bookingUrl = 'https://calendly.com/softkomsolutions/30mins';
+            var bookingUrl = 'https://calendly.com/darren-softkomsolutions/30min';
             if (typeof window.softkomOpenCalendly !== 'function' || !window.softkomOpenCalendly(bookingUrl)) {
                 window.location.assign(bookingUrl);
             }

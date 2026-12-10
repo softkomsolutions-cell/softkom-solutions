@@ -66,7 +66,7 @@ function softkom_homepage_conversion_enqueue() {
 				),
 				home_url( '/assessment/' )
 			),
-			'calendlyUrl'    => 'https://calendly.com/softkomsolutions/30mins',
+			'calendlyUrl'    => 'https://calendly.com/darren-softkomsolutions/30min',
 		)
 	);
 }
