@@ -4,7 +4,11 @@ from django.http import JsonResponse
 from core.views import memberships, dashboard
 from core.order_api import orders, order_transition, order_payment
 
+from core.catalogue_api import catalogue, customers
+
 urlpatterns = [
+    path('api/organizations/<slug:slug>/catalogue/', catalogue),
+    path('api/organizations/<slug:slug>/customers/', customers),
     path('admin/', admin.site.urls),
     path('api/health/', lambda request: JsonResponse({'status':'ok'})),
     path('api/memberships/', memberships),
