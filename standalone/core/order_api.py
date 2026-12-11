@@ -4,7 +4,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied, NotFound, ValidationError as APIValidation
 from rest_framework.response import Response
 from rest_framework import serializers
-from .models import Membership, Order
+from .models import Membership, Order, Service
 from .workflow import transition, record_payment
 
 def scoped(request, slug):
@@ -37,10 +37,31 @@ class PaymentInput(serializers.Serializer):
     reference = serializers.CharField(max_length=200)
     amount_minor = serializers.IntegerField(min_value=1)
 
-@api_view(['GET'])
+class QuoteInput(serializers.Serializer):
+    customer_id = serializers.IntegerField(min_value=1)
+    service_id = serializers.IntegerField(min_value=1)
+    scope = serializers.CharField(max_length=10000)
+    deposit_minor = serializers.IntegerField(min_value=0)
+    cost_minor = serializers.IntegerField(min_value=0)
+
+@api_view(['GET','POST'])
 def orders(request, slug):
     member, queryset = scoped(request, slug)
-    return Response([representation(o, member) for o in queryset.order_by('-pk')[:100]])
+    if request.method == 'GET':
+        return Response([representation(o, member) for o in queryset.order_by('-pk')[:100]])
+    if member.role != 'admin':
+        raise PermissionDenied()
+    data = QuoteInput(data=request.data)
+    data.is_valid(raise_exception=True)
+    values = data.validated_data
+    customer = Membership.objects.filter(pk=values['customer_id'], organization=member.organization, role='customer', active=True).first()
+    service = Service.objects.filter(pk=values['service_id'], organization=member.organization, active=True).first()
+    if not customer or not service:
+        raise APIValidation('Select an active customer and service in this organization.')
+    if service.price_minor <= values['cost_minor'] or values['deposit_minor'] > service.price_minor:
+        raise APIValidation('Positive margin and valid deposit required.')
+    order = Order.objects.create(organization=member.organization, customer=customer, scope=service.name + ': ' + values['scope'], currency=service.currency, price_minor=service.price_minor, deposit_minor=values['deposit_minor'], cost_minor=values['cost_minor'])
+    return Response(representation(order, member), status=201)
 
 @api_view(['POST'])
 def order_transition(request, slug, pk):
