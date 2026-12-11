@@ -33,3 +33,49 @@ class Service(models.Model):
     price_minor = models.PositiveBigIntegerField()
     currency = models.CharField(max_length=3,default='ZAR')
     active = models.BooleanField(default=True)
+
+
+class Order(models.Model):
+    class State(models.TextChoices):
+        DRAFT = 'draft','Draft'
+        ISSUED = 'issued','Issued'
+        ACCEPTED = 'accepted','Accepted'
+        FUNDED = 'funded','Funded'
+        ALLOCATED = 'allocated','Allocated'
+        IN_PROGRESS = 'in_progress','In progress'
+        QA = 'qa','Quality review'
+        DELIVERED = 'delivered','Delivered'
+        CLOSED = 'closed','Closed'
+        CANCELLED = 'cancelled','Cancelled'
+    organization = models.ForeignKey(Organization,on_delete=models.PROTECT)
+    customer = models.ForeignKey(Membership,on_delete=models.PROTECT,related_name='customer_orders')
+    partner = models.ForeignKey(Membership,on_delete=models.PROTECT,related_name='partner_orders',null=True,blank=True)
+    scope = models.TextField()
+    currency = models.CharField(max_length=3,default='ZAR')
+    price_minor = models.PositiveBigIntegerField()
+    deposit_minor = models.PositiveBigIntegerField()
+    cost_minor = models.PositiveBigIntegerField()
+    state = models.CharField(max_length=20,choices=State.choices,default=State.DRAFT)
+    created_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(price_minor__gt=0),name='order_positive_price'),
+            models.CheckConstraint(condition=models.Q(deposit_minor__lte=models.F('price_minor')),name='order_deposit_limit'),
+        ]
+
+class Payment(models.Model):
+    order = models.ForeignKey(Order,on_delete=models.PROTECT,related_name='payments')
+    reference = models.CharField(max_length=200,unique=True)
+    amount_minor = models.PositiveBigIntegerField()
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    verified_at = models.DateTimeField(auto_now_add=True)
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(amount_minor__gt=0),name='payment_positive')]
+
+class OrderEvent(models.Model):
+    order = models.ForeignKey(Order,on_delete=models.PROTECT,related_name='events')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT)
+    previous_state = models.CharField(max_length=20)
+    next_state = models.CharField(max_length=20)
+    evidence = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
