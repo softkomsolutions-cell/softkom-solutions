@@ -237,6 +237,73 @@
 
         let current = 0;
         const answers = {};
+        const startedAtField = document.querySelector('[data-assessment-started-at]');
+        const draftKey = 'softkomAssessmentDraft:' + window.location.pathname;
+        const questionIds = questions.map(function (question) { return question.id; }).join(',');
+        let startedAt = 0;
+
+        function saveProgress() {
+            try {
+                window.sessionStorage.setItem(draftKey, JSON.stringify({
+                    questionIds: questionIds,
+                    current: current,
+                    startedAt: startedAt,
+                    updatedAt: Date.now(),
+                    detailsOpen: !!leadSection && !leadSection.hidden,
+                    answers: answers
+                }));
+            } catch (error) {
+                // A browser that blocks storage can still complete the current page.
+            }
+        }
+
+        function clearProgress() {
+            try {
+                window.sessionStorage.removeItem(draftKey);
+            } catch (error) {
+                // Storage can be unavailable.
+            }
+        }
+
+        function restoreProgress() {
+            let saved;
+            try {
+                saved = JSON.parse(window.sessionStorage.getItem(draftKey));
+            } catch (error) {
+                return;
+            }
+
+            if (!saved || saved.questionIds !== questionIds ||
+                !Number.isInteger(saved.current) || saved.current < 0 || saved.current >= questions.length ||
+                !Number.isInteger(saved.startedAt) || !Number.isInteger(saved.updatedAt) ||
+                Date.now() - saved.updatedAt > 30 * 60 * 1000 ||
+                !saved.answers || typeof saved.answers !== 'object') {
+                clearProgress();
+                return;
+            }
+
+            questions.forEach(function (question) {
+                const value = saved.answers[question.id];
+                if (Number.isInteger(value) && value >= 1 && value <= 5) {
+                    answers[question.id] = value;
+                }
+            });
+
+            startedAt = saved.startedAt;
+            if (startedAtField) startedAtField.value = startedAt;
+            current = saved.current;
+            startButton.closest('.sk-assessment-hero').hidden = true;
+
+            const showDetails = leadSection && saved.detailsOpen &&
+                questions.every(function (question) { return !!answers[question.id]; });
+            app.hidden = !!showDetails;
+            if (showDetails) {
+                leadSection.hidden = false;
+                window.softkomAssessmentAnswers = answers;
+            } else {
+                renderQuestion();
+            }
+        }
 
         function renderQuestion() {
             const item = questions[current];
@@ -278,6 +345,7 @@
 
                     button.classList.add('is-selected');
                     nextButton.disabled = false;
+                    saveProgress();
                 });
 
                 optionsEl.appendChild(button);
@@ -303,14 +371,12 @@
                     : 'Continue';
         }
 
+        restoreProgress();
         startButton.addEventListener('click', function () {
 
-            const startedAtField = document.querySelector(
-                '[data-assessment-started-at]'
-            );
-
+            startedAt = Math.floor(Date.now() / 1000);
             if (startedAtField) {
-                startedAtField.value = Math.floor(Date.now() / 1000);
+                startedAtField.value = startedAt;
             }
 
             startButton.closest('.sk-assessment-hero').hidden = true;
@@ -318,6 +384,7 @@
             app.hidden = false;
 
             renderQuestion();
+            saveProgress();
 
             app.scrollIntoView({
                 behavior: 'smooth',
@@ -330,6 +397,7 @@
             if (current > 0) {
                 current -= 1;
                 renderQuestion();
+                saveProgress();
             }
         });
 
@@ -345,6 +413,7 @@
 
                 current += 1;
                 renderQuestion();
+                saveProgress();
 
             } else {
 
@@ -352,6 +421,7 @@
                 leadSection.hidden = false;
 
                 window.softkomAssessmentAnswers = answers;
+                saveProgress();
 
                 leadSection.scrollIntoView({
                     behavior: 'smooth',
@@ -359,6 +429,7 @@
                 });
             }
         });
+
 
 
         /*
@@ -796,6 +867,7 @@
                         }
                     }
 
+                    clearProgress();
                     leadSection.hidden = true;
                     resultsSection.hidden = false;
 
