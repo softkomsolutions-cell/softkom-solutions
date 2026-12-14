@@ -27,6 +27,7 @@ urlpatterns = [
         template_name='core/password_reset_complete.html',
     ), name='password_reset_complete'),
     path('work/<slug:slug>/quote/', portal.quote, name='quote'),
+    path('work/<slug:slug>/members/', portal.members, name='members'),
     path('work/<slug:slug>/report/', portal.report, name='report'),
     path('work/<slug:slug>/modules/<slug:section>/', portal.module, name='module'),
     path('work/<slug:slug>/modules/<slug:section>/<int:pk>/', portal.module, name='module-edit'),

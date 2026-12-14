@@ -10,6 +10,7 @@
     <nav aria-label="{{ section.member.organization.name }} operations"><ul class="pills">
       <li><a class="button" href="{% url 'quote' slug %}">New quotation</a></li>
       <li><a class="button secondary" href="{% url 'report' slug %}">Management report</a></li>
+      <li><a class="button secondary" href="{% url 'members' slug %}">Workspace members</a></li>
       {% for key, label in section.modules %}
       <li><a class="button secondary" href="{% url 'module' slug key %}">{{ label }}</a></li>
       {% endfor %}

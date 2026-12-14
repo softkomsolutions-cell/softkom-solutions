@@ -356,3 +356,73 @@ def invoice_detail(request, slug, pk):
     })
     response['Cache-Control'] = 'private, no-store'
     return response
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def members(request, slug):
+    import secrets
+
+    from django.conf import settings
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.tokens import default_token_generator
+    from django.core.mail import send_mail
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    member = membership(request, slug, admin=True)
+    organization = member.organization
+    candidates = Membership.objects.filter(
+        organization=organization, role__in=[Membership.Role.CUSTOMER, Membership.Role.PARTNER],
+    ).select_related('user').order_by('role', 'user__first_name', 'pk')
+    form = forms.WorkspaceInvitationForm(request.POST if request.method == 'POST' else None)
+    if request.method == 'POST' and 'member_id' in request.POST:
+        identifier = request.POST.get('member_id', '')
+        if not identifier.isascii() or not identifier.isdigit() or len(identifier) > 18:
+            raise Http404()
+        target = get_object_or_404(candidates, pk=int(identifier))
+        target.active = request.POST.get('active') == 'yes'
+        target.save(update_fields=['active'])
+        messages.success(request, 'Workspace access updated.')
+        return redirect('members', slug=slug)
+    if request.method == 'POST' and form.is_valid():
+        data = form.cleaned_data
+        with transaction.atomic():
+            type(organization).objects.select_for_update().get(pk=organization.pk)
+            prior = candidates.filter(user__email__iexact=data['email']).first()
+            if prior and (not prior.active or prior.role != data['role']):
+                form.add_error('email', 'Use the existing workspace membership to review access for this address.')
+            elif prior:
+                invited = prior.user
+                new_account = False
+            else:
+                user_model = get_user_model()
+                invited = user_model.objects.create_user(
+                    username=f"operations-{secrets.token_hex(10)}", email=data['email'],
+                    first_name=data['first_name'], last_name=data['last_name'],
+                    password=secrets.token_urlsafe(48),
+                )
+                Membership.objects.create(organization=organization, user=invited, role=data['role'])
+                new_account = True
+        if not form.errors:
+            path = reverse('password_reset_confirm', kwargs={
+                'uidb64': urlsafe_base64_encode(force_bytes(invited.pk)),
+                'token': default_token_generator.make_token(invited),
+            })
+            try:
+                sent = send_mail(
+                    f'{organization.name} workspace access',
+                    f'Sign-in ID: {invited.get_username()}\n\nSet your password: {settings.SITE_URL}{path}',
+                    settings.DEFAULT_FROM_EMAIL, [invited.email],
+                )
+            except OSError:
+                sent = 0
+            if sent:
+                messages.success(request, 'Workspace setup instructions sent.')
+            else:
+                note = 'Membership created.' if new_account else 'Membership is active.'
+                messages.error(request, f'{note} The email relay could not deliver setup instructions. Retry the invitation.')
+            return redirect('members', slug=slug)
+    response = render(request, 'core/members.html', {'members': candidates, 'form': form})
+    response['Cache-Control'] = 'private, no-store'
+    return response

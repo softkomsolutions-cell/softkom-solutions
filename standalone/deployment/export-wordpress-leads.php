@@ -45,7 +45,7 @@ foreach ( $ids as $lead_id ) {
         ) );
         $timestamp = (string) time();
         $response = wp_safe_remote_post( $endpoint, array(
-            'timeout' => 10,
+            'timeout' => 25,
             'redirection' => 0,
             'headers' => array(
                 'Content-Type' => 'application/json',
@@ -57,7 +57,7 @@ foreach ( $ids as $lead_id ) {
         $code = wp_remote_retrieve_response_code( $response );
         $reply = json_decode( wp_remote_retrieve_body( $response ), true );
         if ( is_wp_error( $response ) || $code < 200 || $code >= 300 || empty( $reply['accepted'] ) ) {
-            WP_CLI::error( 'The Operations intake did not acknowledge a lead. The next run will retry it.' );
+            WP_CLI::error( sprintf( 'Operations intake returned %s. The next run will retry this lead.', is_wp_error( $response ) ? $response->get_error_code() : $code ) );
         }
         ++$handled;
     } else {

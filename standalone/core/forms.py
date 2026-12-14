@@ -179,3 +179,16 @@ class UploadForm(forms.Form):
 class ReviewForm(forms.Form):
     decision = forms.ChoiceField(choices=[('approved', 'Approve'), ('changes', 'Request changes')])
     notes = forms.CharField(max_length=10000, widget=forms.Textarea)
+
+
+class WorkspaceInvitationForm(forms.Form):
+    role = forms.ChoiceField(choices=[
+        (Membership.Role.CUSTOMER, Membership.Role.CUSTOMER.label),
+        (Membership.Role.PARTNER, Membership.Role.PARTNER.label),
+    ])
+    first_name = forms.CharField(max_length=150)
+    last_name = forms.CharField(max_length=150, required=False)
+    email = forms.EmailField()
+
+    def clean_email(self):
+        return self.cleaned_data['email'].strip().lower()

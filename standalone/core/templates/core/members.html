@@ -1,0 +1,30 @@
+{% extends 'core/base.html' %}
+{% block title %}Workspace members · Softkom Operations{% endblock %}
+{% block content %}
+<p><a href="{% url 'workspace' %}">Workspace</a></p>
+<h1>Workspace members</h1>
+<div class="grid">
+  <section class="card">
+    <h2>Invite a customer or delivery partner</h2>
+    <form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Send setup email</button></form>
+  </section>
+  <section class="card">
+    <h2>Member access</h2>
+    <ul class="rows">
+    {% for member in members %}
+      <li><strong>{{ member }}</strong> · {{ member.get_role_display }}
+        <div>{{ member.user.email }}</div>
+        <form method="post">{% csrf_token %}
+          <input type="hidden" name="member_id" value="{{ member.pk }}">
+          {% if member.active %}
+            <button type="submit" name="active" value="no">Suspend workspace access</button>
+          {% else %}
+            <button type="submit" name="active" value="yes">Restore workspace access</button>
+          {% endif %}
+        </form>
+      </li>
+    {% empty %}<li>No customers or delivery partners yet.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

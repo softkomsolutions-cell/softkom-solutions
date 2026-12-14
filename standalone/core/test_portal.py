@@ -210,3 +210,22 @@ class PortalTests(TestCase):
                     b'test-key-' * 4, request.get_header('X-pm-timestamp').encode() + b'.' + request.data, hashlib.sha256,
                 ).hexdigest()
                 self.assertEqual(request.get_header('X-pm-signature'), expected)
+
+    def test_scoped_membership_invitation(self):
+        from django.core import mail
+
+        self.client.force_login(self.customer.user)
+        self.assertEqual(self.client.get(self.route('members')).status_code, 403)
+        self.client.force_login(self.admin.user)
+        self.assertContains(self.client.get(self.route('members')), 'Member access')
+        result = self.client.post(self.route('members'), {
+            'role': 'partner', 'first_name': 'New', 'last_name': 'Partner', 'email': 'new-partner@example.test',
+        })
+        self.assertEqual(result.status_code, 302)
+        invited = Membership.objects.get(organization=self.org, user__email='new-partner@example.test')
+        self.assertEqual(invited.role, 'partner')
+        self.assertIn(invited.user.username, mail.outbox[-1].body)
+        result = self.client.post(self.route('members'), {'member_id': invited.pk, 'active': 'no'})
+        self.assertEqual(result.status_code, 302)
+        invited.refresh_from_db()
+        self.assertFalse(invited.active)
