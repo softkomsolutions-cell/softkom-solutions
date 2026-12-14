@@ -1,0 +1,15 @@
+name: PM Hub regression
+on:
+  push:
+    paths: ['pm-hub/**', '.github/workflows/pm-hub.yml']
+  pull_request:
+    paths: ['pm-hub/**']
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s pm-hub -v
