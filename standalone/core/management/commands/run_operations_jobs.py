@@ -23,7 +23,7 @@ class Command(BaseCommand):
         sent, failed = drain(EmailNotice.objects.all(), 'sent_at', send_notice, 50)
         self.stdout.write(f'Email accepted by backend: {sent}. Failed: {failed}.')
         errors += failed
-        if settings.PM_ENDPOINT:
+        if settings.PM_ENDPOINT or settings.PM_LOCAL_RECEIVER:
             synced, failed = drain(ProjectSync.objects.all(), 'synced_at', send_project, 50)
             self.stdout.write(f'PM Hub events acknowledged: {synced}. Failed: {failed}.')
             errors += failed

@@ -246,3 +246,35 @@ class PortalTests(TestCase):
                 call_command('import_wordpress_snapshot', self.org.slug, snapshot, apply=True)
             self.assertEqual(Lead.objects.count(), 1)
             self.assertEqual(IntakeEvent.objects.count(), 2)
+
+    def test_local_pm_bridge_uses_signed_receiver(self):
+        import sqlite3
+        from pathlib import Path
+        from core.dispatch import send_project
+
+        self.act(self.admin, 'issued')
+        self.act(self.customer, 'accepted')
+        sync = ProjectSync.objects.get()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            module = root / 'receiver.py'
+            module.write_text(
+                "import hashlib, hmac, json\n"
+                "def initialize(db):\n"
+                "    db.execute('CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY)')\n"
+                "def ingest(db, payload, stamp, signature, key):\n"
+                "    expected = hmac.new(key.encode(), stamp.encode() + b'.' + payload, hashlib.sha256).hexdigest()\n"
+                "    if not hmac.compare_digest(expected, signature):\n"
+                "        raise PermissionError('Invalid event signature')\n"
+                "    with db:\n"
+                "        row = db.execute('INSERT OR IGNORE INTO events VALUES (?)', (json.loads(payload)['event_id'],))\n"
+                "    return {'status': 'accepted' if row.rowcount else 'duplicate'}\n"
+            )
+            database = root / 'pm.sqlite3'
+            with override_settings(
+                PM_LOCAL_RECEIVER=str(module), PM_LOCAL_DATABASE=str(database), PM_SIGNING_KEY='local-fixture-' * 4,
+            ):
+                send_project(sync)
+                send_project(sync)
+            with sqlite3.connect(database) as connection:
+                self.assertEqual(connection.execute('SELECT COUNT(*) FROM events').fetchone()[0], 1)
