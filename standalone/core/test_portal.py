@@ -100,7 +100,6 @@ class PortalTests(TestCase):
             response = self.client.get(self.route('order-document', self.order.pk, document.pk))
             self.assertEqual(response.status_code, 200)
             self.assertIn(b'QA data only', b''.join(response.streaming_content))
-            response.close()
         self.assertEqual(self.act(self.admin, 'reconciled').status_code, 302)
         self.assertContains(self.act(self.admin, 'closed'), 'Record the partner settlement')
         self.assertEqual(self.client.post(self.route('order-action', self.order.pk, 'settlement'), {
@@ -188,7 +187,7 @@ class PortalTests(TestCase):
         signature = hmac.new(b'test-calendly-key', f'{stamp}.{calendly}'.encode(), hashlib.sha256).hexdigest()
         response = self.client.post(
             '/api/integrations/ops-qa/calendly/', calendly, content_type='application/json',
-            headers={'Calendly-Webhook-Signature': f't={stamp},v1={signature}'},
+            headers={'Calendly-Webhook-Signature': f't={stamp}, v1={signature}'},
         )
         self.assertEqual(response.status_code, 201)
         self.assertEqual(Lead.objects.count(), 1)

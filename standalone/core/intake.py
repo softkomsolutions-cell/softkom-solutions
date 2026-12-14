@@ -29,7 +29,11 @@ def authentic(key, body, stamp, signature):
 def signature_parts(request, provider):
     if provider == 'funnel':
         return request.headers.get('X-Softkom-Timestamp', ''), request.headers.get('X-Softkom-Signature', '')
-    pairs = dict(part.split('=', 1) for part in request.headers.get('Calendly-Webhook-Signature', '').split(',') if '=' in part)
+    pairs = {}
+    for part in request.headers.get('Calendly-Webhook-Signature', '').split(','):
+        name, separator, value = part.strip().partition('=')
+        if separator:
+            pairs[name.strip()] = value.strip()
     return pairs.get('t', ''), pairs.get('v1', '')
 
 
