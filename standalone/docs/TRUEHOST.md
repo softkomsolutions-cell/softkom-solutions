@@ -2,7 +2,7 @@
 
 Use a separate Python 3.12 Passenger application and dedicated database. Django 5.2 requires PostgreSQL 14 or newer. Truehost’s PostgreSQL 13 host can use its supported MySQL 8 service instead, with a dedicated database and a user scoped to it. Keep source, credentials, backups and document storage outside the public document root. Configure Passenger to load `passenger_wsgi.py` and call `application`. The startup file reads `../private/operations.json` relative to the application directory. Restrict that file to the hosting account and enter each value as a JSON string.
 
-- For MySQL, also install `requirements-mysql.txt`. Set `OPERATIONS_DB_ENGINE=mysql`, `MYSQL_DB`, `MYSQL_USER`, `MYSQL_PASSWORD` and optionally `MYSQL_HOST`. Use the existing MySQL development headers when building mysqlclient.
+- For MySQL, also install `requirements-mysql.txt`. Set `OPERATIONS_DB_ENGINE=mysql`, `MYSQL_DB`, `MYSQL_USER`, `MYSQL_PASSWORD` and optionally `MYSQL_HOST`. The MySQL dependency includes its Django driver and needs no compiler on Truehost.
 - Set `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_HOST` when using PostgreSQL. Set `DJANGO_CSRF_TRUSTED_ORIGINS` and `OPERATIONS_SITE_URL` to the HTTPS application origin.
 - Set `DJANGO_PRIVATE_MEDIA_ROOT` to a persistent private directory. Configure `OPERATIONS_DOCUMENT_SCANNER` as the full path to a scanner that accepts a filename and returns zero only after a clean scan.
 - Configure the existing SMTP mailbox with `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_HOST_USER`, `DJANGO_EMAIL_HOST_PASSWORD`, `DJANGO_EMAIL_USE_SSL` or `DJANGO_EMAIL_USE_TLS` and `DJANGO_DEFAULT_FROM_EMAIL`.
