@@ -7,6 +7,7 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 }
 
 $apply = isset( $args[0] ) && '--apply' === $args[0];
+$snapshot = isset( $args[0] ) && '--snapshot' === $args[0];
 $endpoint = getenv( 'SOFTKOM_OPERATIONS_FUNNEL_URL' );
 $key_path = getenv( 'SOFTKOM_OPERATIONS_FUNNEL_KEY_FILE' );
 $checkpoint = getenv( 'SOFTKOM_OPERATIONS_FUNNEL_CHECKPOINT' );
@@ -25,23 +26,31 @@ if ( $apply ) {
 $since = $lock ? (int) stream_get_contents( $lock ) : 0;
 global $wpdb;
 $ids = $wpdb->get_col( $wpdb->prepare(
-    "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ('private','publish') AND ID > %d ORDER BY ID LIMIT 100",
+    "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status IN ('private','publish') AND ID > %d ORDER BY ID" . ( $snapshot ? "" : " LIMIT 100" ),
     'softkom_lead',
     $since
 ) );
 $handled = 0;
 $skipped = 0;
+$rows = array();
 foreach ( $ids as $lead_id ) {
     $email = sanitize_email( get_post_meta( $lead_id, '_softkom_email', true ) );
     $name = trim( get_post_meta( $lead_id, '_softkom_first_name', true ) . ' ' . get_post_meta( $lead_id, '_softkom_last_name', true ) );
     if ( ! is_email( $email ) ) {
         ++$skipped;
+    } elseif ( $snapshot ) {
+        $rows[] = array(
+            'id' => 'wordpress:' . $lead_id,
+            'email' => $email,
+            'name' => $name ?: $email,
+            'company' => (string) get_post_meta( $lead_id, '_softkom_company', true ),
+        );
     } elseif ( $apply ) {
         $body = wp_json_encode( array(
             'id' => 'wordpress:' . $lead_id,
             'email' => $email,
             'name' => $name ?: $email,
-            'company' => get_post_meta( $lead_id, '_softkom_company', true ),
+            'company' => (string) get_post_meta( $lead_id, '_softkom_company', true ),
         ) );
         $timestamp = (string) time();
         $response = wp_safe_remote_post( $endpoint, array(
@@ -74,4 +83,8 @@ foreach ( $ids as $lead_id ) {
 if ( $lock ) {
     fclose( $lock );
 }
-WP_CLI::success( sprintf( '%s %d lead(s), %d skipped.', $apply ? 'Acknowledged' : 'Eligible', $handled, $skipped ) );
+if ( $snapshot ) {
+    WP_CLI::line( wp_json_encode( array( 'leads' => $rows, 'skipped' => $skipped ) ) );
+} else {
+    WP_CLI::success( sprintf( '%s %d lead(s), %d skipped.', $apply ? 'Acknowledged' : 'Eligible', $handled, $skipped ) );
+}

@@ -229,3 +229,20 @@ class PortalTests(TestCase):
         self.assertEqual(result.status_code, 302)
         invited.refresh_from_db()
         self.assertFalse(invited.active)
+
+    def test_wordpress_snapshot_reconciles_existing_source_ids(self):
+        from pathlib import Path
+        from .models import IntakeEvent
+
+        with tempfile.TemporaryDirectory() as temporary:
+            snapshot = Path(temporary) / 'synthetic.json'
+            snapshot.write_text(json.dumps({'leads': [
+                {'id': 'wordpress:41', 'name': 'First', 'email': 'lead@example.test'},
+                {'id': 'wordpress:42', 'name': 'Again', 'email': 'lead@example.test'},
+            ]}))
+            call_command('import_wordpress_snapshot', self.org.slug, snapshot)
+            self.assertEqual(Lead.objects.count(), 0)
+            for _ in range(2):
+                call_command('import_wordpress_snapshot', self.org.slug, snapshot, apply=True)
+            self.assertEqual(Lead.objects.count(), 1)
+            self.assertEqual(IntakeEvent.objects.count(), 2)
