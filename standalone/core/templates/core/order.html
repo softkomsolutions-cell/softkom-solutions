@@ -1,0 +1,76 @@
+{% extends 'core/base.html' %}
+{% block title %}Order #{{ order.pk }} · Softkom Operations{% endblock %}
+{% block content %}
+<p><a href="{% url 'workspace' %}">Workspace</a></p>
+<p class="label">{{ order.get_state_display }}</p>
+<h1>{% if order.state == 'draft' or order.state == 'issued' %}Quotation{% elif member.role == 'partner' %}Project{% else %}Order{% endif %} #{{ order.pk }}</h1>
+<section class="card">
+  <h2>Scope</h2>
+  <p class="preserve">{{ order.scope }}</p>
+  {% if price %}<p><strong>{{ order.currency }} {{ price }}</strong> · {{ order.currency }} {{ received }} verified</p>{% endif %}
+  {% if invoice %}<p>
+    <a href="{% url 'invoice' slug order.pk %}">Invoice SO-{{ invoice.pk|stringformat:"06d" }}</a> · {{ invoice.issued_at|date:"j M Y" }}
+  </p>{% endif %}
+  {% if settlement %}<p>Partner settlement · {{ order.currency }} {{ settlement_amount }} · {{ settlement.paid_at|date:"j M Y" }}</p>{% endif %}
+  <ul class="pills no-print">
+    {% for action in actions %}
+    <li><a class="button secondary" href="{% url 'transition' slug order.pk 'transition' action.value %}">{{ action.label }}</a></li>
+    {% endfor %}
+    {% if can_claim %}<li><a class="button secondary" href="{% url 'order-action' slug order.pk 'claim' %}">Submit payment reference</a></li>{% endif %}
+    {% if revision_allowed %}<li><a class="button secondary" href="{% url 'order-action' slug order.pk 'revision' %}">Revise quotation</a></li>{% endif %}
+    {% if payment_allowed %}<li><a class="button secondary" href="{% url 'order-action' slug order.pk 'payment' %}">Verify payment</a></li>{% endif %}
+    {% if refund_allowed %}<li><a class="button secondary" href="{% url 'order-action' slug order.pk 'refund' %}">Record refund</a></li>{% endif %}
+    {% if member.role == 'admin' and order.state == 'reconciled' and not settlement %}
+      <li><a class="button secondary" href="{% url 'order-action' slug order.pk 'settlement' %}">Record partner settlement</a></li>
+    {% endif %}
+  </ul>
+</section>
+<div class="grid">
+  <section class="card">
+    <h2>Milestones and tasks</h2>
+    {% if can_plan %}<a class="button secondary" href="{% url 'order-action' slug order.pk 'milestone' %}">Add milestone</a>{% endif %}
+    <ul class="rows">
+    {% for milestone in milestones %}
+      <li><strong>{{ milestone.title }}</strong> · {{ milestone.due_on }}{% if milestone.completed %} · Complete{% endif %}
+      {% for task in milestone.tasks.all %}
+        <div>{{ task.title }}{% if task.completed %} · Complete{% elif can_plan %}
+          <form method="post" action="{% url 'task-done' slug order.pk milestone.pk 'done' task.pk %}">{% csrf_token %}<button type="submit">Complete task</button></form>
+        {% endif %}</div>
+      {% endfor %}
+      {% if can_plan and not milestone.completed %}
+        <a href="{% url 'task-action' slug order.pk milestone.pk 'add' %}">Add task</a>
+        <form method="post" action="{% url 'task-action' slug order.pk milestone.pk 'complete' %}">{% csrf_token %}<button type="submit">Complete milestone</button></form>
+      {% endif %}
+      </li>
+    {% empty %}<li>No milestones yet.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="card">
+    <h2>Deliverables</h2>
+    {% if can_upload %}<a class="button secondary" href="{% url 'order-action' slug order.pk 'upload' %}">Submit deliverable</a>{% endif %}
+    <ul class="rows">
+    {% for document in documents %}
+      <li><a href="{% url 'order-document' slug order.pk document.pk %}">{{ document.name }}</a>
+      <div class="label">{{ document.get_review_display }}</div>
+      {% if document.review_notes %}<p class="preserve">{{ document.review_notes }}</p>{% endif %}
+      {% if member.role == 'admin' and order.state == 'qa' and document.review != 'superseded' %}
+        <a href="{% url 'document-review' slug order.pk document.pk 'review' %}">Review deliverable</a>
+      {% endif %}
+      </li>
+    {% empty %}<li>No deliverables available.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% if payment_claims %}
+<section class="card"><h2>Submitted payment references</h2><ul class="rows">
+{% for claim in payment_claims %}<li>{{ claim.reference }} · {{ claim.submitted_at }}</li>{% endfor %}
+</ul></section>
+{% endif %}
+{% if events %}
+<section class="card">
+  <h2>Order history</h2><ul class="rows">
+  {% for event in events %}<li>{{ event.previous_state }} → {{ event.next_state }} · {{ event.created_at }}<div>{{ event.evidence }}</div></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

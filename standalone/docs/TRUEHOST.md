@@ -1,0 +1,14 @@
+# Softkom Operations on Truehost
+
+Use a separate Python 3.12 Passenger application and PostgreSQL database. Keep source, credentials, backups and document storage outside the public document root. Configure Passenger to load `passenger_wsgi.py` and call `application`. The startup file reads `../private/operations.json` relative to the application directory. Restrict that file to the hosting account and enter each value as a JSON string.
+
+- Set `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_HOST`. Set `DJANGO_CSRF_TRUSTED_ORIGINS` and `OPERATIONS_SITE_URL` to the HTTPS application origin.
+- Set `DJANGO_PRIVATE_MEDIA_ROOT` to a persistent private directory. Configure `OPERATIONS_DOCUMENT_SCANNER` as the full path to a scanner that accepts a filename and returns zero only after a clean scan.
+- Configure the existing SMTP mailbox with `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_HOST_USER`, `DJANGO_EMAIL_HOST_PASSWORD`, `DJANGO_EMAIL_USE_SSL` or `DJANGO_EMAIL_USE_TLS` and `DJANGO_DEFAULT_FROM_EMAIL`.
+- Install `requirements.txt`. Run `python deployment/manage_hosted.py check --deploy`, `migrate --noinput` and `collectstatic --noinput` with the Passenger Python environment. For an earlier database created with `migrate --run-syncdb`, compare the original tables and constraints with 0001 before applying `migrate core 0001 --fake-initial`.
+- Configure a single cron entry for `python deployment/manage_hosted.py run_operations_jobs`. Monitor nonzero exits. Jobs create renewal drafts and retry pending email and PM Hub events.
+- Set `OPERATIONS_INTAKE_ORGANIZATION` to the organization's slug. For WordPress, set its funnel URL, signing-key file and checkpoint path through the respective `SOFTKOM_OPERATIONS_FUNNEL_` environment variables used by the adapter. Run `wp eval-file /private/path/export-wordpress-leads.php` for a preview, or pass the adapter argument `--apply` to send a checkpointed batch. The standalone receiver is `/api/integrations/<organization>/funnel/`. Keep the signing key and checkpoint outside the web root. This adapter does not modify WordPress records.
+- Configure the existing Calendly account's user-scoped subscription for invitee creation and cancellation at `/api/integrations/<organization>/calendly/` if supported by its current plan. Set `OPERATIONS_CALENDLY_SIGNING_KEY` to its signing key.
+- Set `OPERATIONS_PM_ENDPOINT` to the PM Hub HTTPS `/api/integration/events` endpoint. Set `OPERATIONS_PM_SIGNING_KEY` to the receiver's signing key.
+
+Before onboarding customers, verify HTTPS, role access, uploads and direct URL denial, email delivery, source-event reconciliation and backup restoration. Keep WordPress traffic on its existing routes. Take a database and private media backup before each upgrade. Roll back by restoring the prior app revision and, when required by schema changes, the matching database and media backup.

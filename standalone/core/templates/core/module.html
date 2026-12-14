@@ -1,0 +1,48 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ title }} · Softkom Operations{% endblock %}
+{% block content %}
+<p><a href="{% url 'workspace' %}">Workspace</a>{% if record %} / <a href="{% url 'module' slug section %}">{{ title }}</a>{% endif %}</p>
+<h1>{{ title }}</h1>
+<div class="grid">
+  <section class="card">
+    <h2>{% if record %}Edit record{% else %}New record{% endif %}</h2>
+    <form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Save</button></form>
+  </section>
+  <section class="card">
+    <h2>Records</h2>
+    <ul class="rows">
+    {% for row in rows %}
+      <li><a href="{{ row.url }}">{% for value in row.values %}{{ value|default_if_none:"" }}{% if not forloop.last %} · {% endif %}{% endfor %}</a></li>
+    {% empty %}<li>No records yet.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% if section == 'tenders' and record %}
+<div class="grid">
+  <section class="card">
+    <h2>Submission checklist</h2>
+    <a class="button secondary" href="{% url 'tender-action' slug record.pk 'item' %}">Add item</a>
+    <ul class="rows">
+    {% for item in items %}
+      <li><a href="{% url 'tender-item' slug record.pk 'item' item.pk %}">{{ item.title }}</a>
+      <div class="label">{{ item.get_kind_display }} · {% if item.completed %}Complete{% else %}Open{% endif %}{% if item.responsible %} · {{ item.responsible }}{% endif %}{% if item.due_on %} · {{ item.due_on }}{% endif %}</div></li>
+    {% empty %}<li>No submission items yet.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="card">
+    <h2>Private documents</h2>
+    <a class="button secondary" href="{% url 'tender-action' slug record.pk 'upload' %}">Upload</a>
+    <ul class="rows">
+    {% for document in documents %}
+      <li><a href="{% url 'tender-item' slug record.pk 'download' document.pk %}">{{ document.name }}</a></li>
+    {% empty %}<li>No documents yet.</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endif %}
+{% if intake %}
+<section class="card"><h2>Intake and bookings</h2><ul class="rows">
+{% for event in intake %}<li>{{ event.provider }} · {{ event.kind }}{% if event.scheduled_at %} · {{ event.scheduled_at }}{% endif %}</li>{% endfor %}
+</ul></section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ title }} · Softkom Operations{% endblock %}
+{% block content %}
+{% if back %}<p><a href="{{ back }}">Back</a></p>{% endif %}
+<h1>{{ title }}</h1>
+<section class="card form-card">
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button type="submit">Save</button></form>
+</section>
+{% endblock %}

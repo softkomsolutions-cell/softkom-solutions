@@ -1,0 +1,16 @@
+{% extends 'core/base.html' %}
+{% block title %}Invoice SO-{{ invoice.pk|stringformat:"06d" }} · Softkom Operations{% endblock %}
+{% block content %}
+<p class="no-print"><a href="{% url 'order-detail' slug order.pk %}">Back to order</a></p>
+<section class="card">
+  <p class="label">{{ order.organization.name }}</p>
+  <h1>Invoice SO-{{ invoice.pk|stringformat:"06d" }}</h1>
+  <p>Issued {{ invoice.issued_at|date:"j M Y" }} · Order #{{ order.pk }}</p>
+  <p>Bill to {{ order.customer }}</p>
+  <h2>Services</h2>
+  <p class="preserve">{{ order.scope }}</p>
+  <p><strong>Total {{ invoice.currency }} {{ amount }}</strong></p>
+  <p>Verified payments {{ invoice.currency }} {{ received }}</p>
+  <p>Balance {{ invoice.currency }} {{ balance }}</p>
+</section>
+{% endblock %}

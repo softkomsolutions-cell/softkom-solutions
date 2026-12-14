@@ -1,1 +1,33 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Softkom Operations</title><style>body{font:16px system-ui;margin:0;background:#f4f6fa;color:#17243b}header{background:#17365d;color:white;padding:20px;display:flex;justify-content:space-between;align-items:center}main{max-width:1100px;margin:auto;padding:20px}section{background:white;border:1px solid #ddd;border-radius:10px;padding:20px;margin-bottom:20px}article{border-top:1px solid #ddd;padding:14px 0;overflow-wrap:anywhere}button{padding:10px;cursor:pointer}small{color:#53647a}</style></head><body><header><strong>Softkom Operations</strong><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form></header><main><h1>Your workspaces</h1>{% for section in sections %}<section><h2>{{ section.member.organization.name }}</h2><p>{{ section.member.get_role_display }}</p>{% if section.member.role == 'partner' %}<h3>Assigned projects</h3>{% else %}<h3>Orders and quotations</h3>{% endif %}{% for order in section.orders %}<article><strong>#{{ order.pk }} — {{ order.get_state_display }}</strong><p>{{ order.scope }}</p>{% if section.member.role != 'partner' %}<small>{{ order.currency }} {{ order.price_minor }} (minor units)</small>{% endif %}</article>{% empty %}<p>No orders available.</p>{% endfor %}</section>{% empty %}<p>No active workspace membership. Contact your administrator.</p>{% endfor %}</main></body></html>
+{% extends 'core/base.html' %}
+{% block content %}
+<h1>Your workspaces</h1>
+{% for section in sections %}
+  {% with slug=section.member.organization.slug role=section.member.role %}
+  <section class="card">
+    <p class="label">{{ section.member.get_role_display }}</p>
+    <h2>{{ section.member.organization.name }}</h2>
+    {% if role == 'admin' %}
+    <nav aria-label="{{ section.member.organization.name }} operations"><ul class="pills">
+      <li><a class="button" href="{% url 'quote' slug %}">New quotation</a></li>
+      <li><a class="button secondary" href="{% url 'report' slug %}">Management report</a></li>
+      {% for key, label in section.modules %}
+      <li><a class="button secondary" href="{% url 'module' slug key %}">{{ label }}</a></li>
+      {% endfor %}
+    </ul></nav>
+    {% endif %}
+    <h3>{% if role == 'partner' %}Assigned projects{% else %}Orders and quotations{% endif %}</h3>
+    <ul class="rows">
+    {% for row in section.orders %}
+      <li>
+        <a href="{% url 'order-detail' slug row.record.pk %}">#{{ row.record.pk }} · {{ row.record.get_state_display }}</a>
+        {% if role != 'partner' %}<span class="label"> · {{ row.record.currency }} {{ row.price }}</span>{% endif %}
+        <div>{{ row.record.scope|truncatechars:180 }}</div>
+      </li>
+    {% empty %}<li>No orders available.</li>{% endfor %}
+    </ul>
+  </section>
+  {% endwith %}
+{% empty %}
+  <p>No active workspace membership. Contact your administrator.</p>
+{% endfor %}
+{% endblock %}
