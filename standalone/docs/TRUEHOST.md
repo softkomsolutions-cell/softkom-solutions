@@ -12,3 +12,5 @@ Use a separate Python 3.12 Passenger application and PostgreSQL database. Keep s
 - Set `OPERATIONS_PM_ENDPOINT` to the PM Hub HTTPS `/api/integration/events` endpoint. Set `OPERATIONS_PM_SIGNING_KEY` to the receiver's signing key.
 
 Before onboarding customers, verify HTTPS, role access, uploads and direct URL denial, email delivery, source-event reconciliation and backup restoration. Keep WordPress traffic on its existing routes. Take a database and private media backup before each upgrade. Roll back by restoring the prior app revision and, when required by schema changes, the matching database and media backup.
+
+Use `python deployment/manage_hosted.py import_private_tender ORGANIZATION ADMIN /private/path/opportunity.json` to validate a confidential file before writing. Add `--apply` to create the opportunity. The JSON accepts `title`, a timezone-qualified ISO `deadline`, `requirements`, `progress`, `items` and `documents`. Each item accepts its `kind` (requirement or quotation), `title`, optional ISO `due_on`, `notes` and a responsible administrator username. Use absolute, private document paths. Each document goes through the configured scanner.

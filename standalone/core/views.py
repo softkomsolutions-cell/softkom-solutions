@@ -18,3 +18,15 @@ def dashboard(request, slug):
     org = require_admin(request, slug)
     leads = Lead.objects.filter(organization=org)
     return Response({'leads':leads.count(),'qualified':leads.filter(status='qualified').count(),'won':leads.filter(status='won').count(),'services':Service.objects.filter(organization=org,active=True).count()})
+
+
+def health(request):
+    from django.db import DatabaseError, connection
+    from django.http import JsonResponse
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+    except DatabaseError:
+        return JsonResponse({'status': 'unavailable'}, status=503)
+    return JsonResponse({'status': 'ok'})
