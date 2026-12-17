@@ -77,5 +77,5 @@ class LaunchAuthTests(TestCase):
         self.assertIn(self.client.get(reverse('members', args=[self.org.slug])).status_code, (403, 404))
 
     def test_anonymous_protected_api_denied(self):
-        self.assertIn(self.client.get(reverse('memberships')).status_code, (401, 403))
+        self.assertIn(self.client.get('/api/memberships/').status_code, (401, 403))
         self.assertRedirects(self.client.get('/'), reverse('login') + '?next=/')
