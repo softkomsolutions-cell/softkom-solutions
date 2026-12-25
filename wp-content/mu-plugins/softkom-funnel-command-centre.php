@@ -6,7 +6,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 function softkom_funnel_cc_leads() {
-    // Mirror the native reporting plugin's exact test exclusions. Do not delete leads.
+    // Commercial reporting requires an explicitly genuine record and mirrors native test exclusions. Keep all lead history.
     $excluded = defined( 'SOFTKOM_REPORTING_EXCLUDED_LEAD_IDS' )
         ? array_map( 'absint', (array) constant( 'SOFTKOM_REPORTING_EXCLUDED_LEAD_IDS' ) )
         : array();
@@ -15,7 +15,10 @@ function softkom_funnel_cc_leads() {
         'posts_per_page' => -1, 'fields' => 'ids',
         'orderby' => 'date', 'order' => 'DESC',
         'post__not_in' => $excluded,
-        'meta_query' => array( array( 'key' => '_softkom_runtime_test_marker', 'compare' => 'NOT EXISTS' ) ),
+        'meta_query' => array(
+            array( 'key' => '_softkom_record_classification', 'value' => 'genuine', 'compare' => '=' ),
+            array( 'key' => '_softkom_runtime_test_marker', 'compare' => 'NOT EXISTS' ),
+        ),
     ) );
 }
 function softkom_funnel_cc_text( $id, $key ) { return trim( (string) get_post_meta( $id, $key, true ) ); }
@@ -159,14 +162,14 @@ function softkom_funnel_cc_render() {
     $s=softkom_funnel_cc_snapshot();
     $cards=array(
         'Total Leads'=>number_format_i18n($s['leads']),
-        'Qualified'=>number_format_i18n($s['qualified']).' ('.$s['qualification_rate'].'%)',
+        'System-qualified (genuine records)'=>number_format_i18n($s['qualified']).' ('.$s['qualification_rate'].'%)',
         'HOT / WARM'=>number_format_i18n($s['hot']).' / '.number_format_i18n($s['warm']),
         'Pipeline'=>number_format_i18n($s['pipeline']).' ('.$s['pipeline_rate'].'%)',
         'Estimated MRR'=>softkom_funnel_cc_money($s['estimated_mrr']),
-        'Implementation Value'=>softkom_funnel_cc_money($s['implementation_value']),
+        'Estimated implementation value'=>softkom_funnel_cc_money($s['implementation_value']),
         'Active Pipeline Value'=>softkom_funnel_cc_money($s['active_pipeline_value']),
         'Weighted Forecast'=>softkom_funnel_cc_money($s['weighted_pipeline_value']).' + '.softkom_funnel_cc_money($s['weighted_pipeline_mrr']).'/mo',
-        'Won Revenue'=>softkom_funnel_cc_money($s['won_value']).' + '.softkom_funnel_cc_money($s['won_mrr']).'/mo',
+        'Won-stage estimates (not cash received)'=>softkom_funnel_cc_money($s['won_value']).' + '.softkom_funnel_cc_money($s['won_mrr']).'/mo',
         'Follow-ups Due'=>$s['due_today'].' today / '.$s['overdue'].' overdue',
         'Strategy Call Intent'=>number_format_i18n($s['strategy_clicks']),
         'High Intent Uncontacted'=>number_format_i18n($s['high_intent_uncontacted']),
