@@ -6,10 +6,16 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 function softkom_funnel_cc_leads() {
+    // Mirror the native reporting plugin's exact test exclusions. Do not delete leads.
+    $excluded = defined( 'SOFTKOM_REPORTING_EXCLUDED_LEAD_IDS' )
+        ? array_map( 'absint', (array) constant( 'SOFTKOM_REPORTING_EXCLUDED_LEAD_IDS' ) )
+        : array();
     return get_posts( array(
         'post_type' => 'softkom_lead', 'post_status' => 'any',
         'posts_per_page' => -1, 'fields' => 'ids',
         'orderby' => 'date', 'order' => 'DESC',
+        'post__not_in' => $excluded,
+        'meta_query' => array( array( 'key' => '_softkom_runtime_test_marker', 'compare' => 'NOT EXISTS' ) ),
     ) );
 }
 function softkom_funnel_cc_text( $id, $key ) { return trim( (string) get_post_meta( $id, $key, true ) ); }
