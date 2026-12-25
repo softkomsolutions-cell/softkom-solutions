@@ -12,4 +12,41 @@ $need=array('softkom_funnel_cc_snapshot','_softkom_estimated_mrr','_softkom_impl
 foreach($need as $token){if(false===strpos($php,$token))$errors[]='missing contract: '.$token;}
 if(false===strpos($ps,'softkom-funnel-command-centre.php'))$errors[]='production bundle omits command centre';
 if($errors){fwrite(STDERR,"Funnel command centre QA FAILED\n - ".implode("\n - ",$errors)."\n");exit(1);}
-echo "Funnel command centre QA PASS\n";
+// Synthetic read-only WordPress query fixture: do not create, delete or change leads.
+define('ABSPATH', __DIR__);
+define('SOFTKOM_REPORTING_EXCLUDED_LEAD_IDS', array(202));
+function absint($value) { return abs((int)$value); }
+function add_action(...$args) {}
+function get_posts($args) {
+    $GLOBALS['qa_lead_query'] = $args;
+    // Mimic the two native-reporting exclusion predicates for three test rows.
+    $fixture = array(101 => array(), 202 => array(), 303 => array('_softkom_runtime_test_marker' => 'qa'));
+    return array_keys(array_filter($fixture, function($meta, $id) use ($args) {
+        if(in_array($id, $args['post__not_in'], true)) return false;
+        foreach($args['meta_query'] as $clause) {
+            if($clause['compare'] === 'NOT EXISTS' && array_key_exists($clause['key'], $meta)) return false;
+        }
+        return true;
+    }, ARRAY_FILTER_USE_BOTH));
+}
+require $file;
+$ids=softkom_funnel_cc_leads();
+$query=$GLOBALS['qa_lead_query'];
+if($ids!==array(101) || $query['post__not_in']!==array(202) ||
+    $query['meta_query']!==array(array('key'=>'_softkom_runtime_test_marker','compare'=>'NOT EXISTS'))) {
+    fwrite(STDERR,"Commercial lead exclusion fixture failed\n"); exit(1);
+}
+// Verify every legacy literal mapped in the repository has moved to the current event.
+foreach(array(
+    'wp-content/mu-plugins/softkom-homepage-conversion.php',
+    'wp-content/themes/softkom-v3/inc/data/home-lead.php',
+    'wp-content/themes/softkom-v3/inc/data/assessment/funnel-ajax.php',
+    'wp-content/mu-plugins/softkom-public-acquisition.js',
+    'wp-content/mu-plugins/softkom-organic-growth-pages.php'
+) as $booking_file) {
+    $source=file_get_contents($root.'/'.$booking_file);
+    if(strpos($source,'https://calendly.com/darren-softkomsolutions/30min')===false || strpos($source,'https://calendly.com/softkomsolutions/30mins')!==false) {
+        fwrite(STDERR,"Booking destination fixture failed: ".$booking_file."\n"); exit(1);
+    }
+}
+echo "Funnel command centre QA PASS (static contracts, booking paths and synthetic exclusion query)\n";
