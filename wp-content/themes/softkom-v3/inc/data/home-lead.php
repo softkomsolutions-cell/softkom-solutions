@@ -17,7 +17,7 @@ function softkom_v3_home_lead_enqueue() {
             'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
             'nonce'         => wp_create_nonce( 'softkom_home_lead_submit' ),
             'assessmentUrl' => home_url( '/assessment/?utm_source=softkom-home&utm_medium=website&utm_campaign=homepage-consultation' ),
-            'calendlyUrl'   => 'https://calendly.com/softkomsolutions/30mins',
+            'calendlyUrl'   => 'https://calendly.com/darren-softkomsolutions/30min',
         )
     );
 }
