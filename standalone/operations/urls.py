@@ -1,6 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
-from core import portal
+from core import portal, workstreams
 from core.intake import receive_event
 from core.workspace import workspace
 from django.urls import path
@@ -26,6 +26,9 @@ urlpatterns = [
     path('accounts/reset/done/', auth_views.PasswordResetCompleteView.as_view(
         template_name='core/password_reset_complete.html',
     ), name='password_reset_complete'),
+    path('work/<slug:slug>/workstreams/', workstreams.portfolio, name='workstreams'),
+    path('work/<slug:slug>/workstreams/import/', workstreams.import_register, name='workstream-import'),
+    path('work/<slug:slug>/workstreams/<int:pk>/', workstreams.detail, name='workstream-detail'),
     path('work/<slug:slug>/quote/', portal.quote, name='quote'),
     path('work/<slug:slug>/members/', portal.members, name='members'),
     path('work/<slug:slug>/report/', portal.report, name='report'),
@@ -52,3 +55,4 @@ urlpatterns = [
     path('api/organizations/<slug:slug>/orders/<int:pk>/transition/', order_transition),
     path('api/organizations/<slug:slug>/orders/<int:pk>/payments/', order_payment),
 ]
+

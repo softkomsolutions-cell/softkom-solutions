@@ -8,6 +8,7 @@
     <h2>{{ section.member.organization.name }}</h2>
     {% if role == 'admin' %}
     <nav aria-label="{{ section.member.organization.name }} operations"><ul class="pills">
+      <li><a class="button" href="{% url 'workstreams' slug %}">Project management</a></li>
       <li><a class="button" href="{% url 'quote' slug %}">New quotation</a></li>
       <li><a class="button secondary" href="{% url 'report' slug %}">Management report</a></li>
       <li><a class="button secondary" href="{% url 'members' slug %}">Workspace members</a></li>
@@ -32,3 +33,4 @@
   <p>No active workspace membership. Contact your administrator.</p>
 {% endfor %}
 {% endblock %}
+

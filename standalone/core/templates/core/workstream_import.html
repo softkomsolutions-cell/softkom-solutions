@@ -1,0 +1,9 @@
+{% extends 'core/base.html' %}
+{% block title %}Import master register · Softkom Operations{% endblock %}
+{% block content %}
+<nav><a href="{% url 'workstreams' slug %}">Project management</a></nav>
+<h1>Import master register</h1>
+<p>Import into your private portfolio. Existing workstream IDs are preserved and underlying tender, lead, order and payment records are not changed. Preview before applying.</p>
+<section class="card"><form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button>Preview or import</button></form></section>
+{% if preview %}<section class="card"><h2>Import preview · {{ preview|length }} workstreams</h2><p>To apply, select the same file again and tick the import option.</p><ul class="rows">{% for r in preview %}<li>{{ r.key }} · {{ r.title }} — {% if r.existing %}Preserve existing{% else %}Create{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+{% endblock %}

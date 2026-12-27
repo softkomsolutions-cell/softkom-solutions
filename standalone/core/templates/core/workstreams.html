@@ -1,0 +1,27 @@
+{% extends 'core/base.html' %}
+{% block title %}Project management · Softkom Operations{% endblock %}
+{% block content %}
+<nav><a href="{% url 'workspace' %}">Workspace</a></nav>
+<h1>Project management</h1>
+<p class="muted">Your private master portfolio. Proposed owners and execution routes are not automatic assignments.</p>
+<div class="grid">
+<section class="card"><div class="label">Workstreams</div><h2>{{ total }}</h2></section>
+<section class="card"><div class="label">Open / active</div><h2>{{ active }}</h2></section>
+<section class="card"><div class="label">Urgent open</div><h2>{{ urgent }}</h2></section>
+</div>
+<section class="card">
+<form method="get" class="grid">
+<p><label for="q">Search</label><input id="q" name="q" value="{{ q }}" placeholder="Project, ID, owner or route"></p>
+{% for name, options in choices %}
+<p><label for="{{ name }}">{{ name|capfirst }}</label><select id="{{ name }}" name="{{ name }}"><option value="">All</option>{% for value, label in options %}<option value="{{ value }}" {% if value == filters.business or value == filters.status or value == filters.priority %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></p>
+{% endfor %}
+<p><button>Filter</button> <a href="{% url 'workstreams' slug %}">Reset</a></p>
+</form>
+<a class="button secondary" href="{% url 'workstream-import' slug %}">Import master register</a>
+</section>
+<section class="card table-scroll">
+<table><thead><tr><th>Workstream</th><th>Business</th><th>Priority / status</th><th>Proposed owner</th><th>Next date</th><th>Next action</th></tr></thead><tbody>
+{% for item in records %}<tr><td><a href="{% url 'workstream-detail' slug item.pk %}">{{ item.external_id }} · {{ item.title }}</a></td><td>{{ item.business }}</td><td>{{ item.priority }} · {{ item.status }}</td><td>{{ item.proposed_owner }}</td><td>{{ item.next_due|date:"d M Y"|default:"TBD" }}<br><small>{{ item.date_basis }}</small></td><td>{{ item.next_action }}</td></tr>{% empty %}<tr><td colspan="6">No workstreams match. Import the private master register to begin.</td></tr>{% endfor %}
+</tbody></table>
+</section>
+{% endblock %}

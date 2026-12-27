@@ -282,3 +282,34 @@ class PaymentClaim(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['order', 'reference'], name='unique_order_claim')]
+
+
+class Workstream(models.Model):
+    """Owner-private portfolio entry; independent of contractual orders and tenders."""
+    BUSINESS = [(s, s) for s in ('Softkom', 'PS&I', 'Tenders', 'New ventures', 'Cash flow')]
+    PRIORITY = [(s, s) for s in ('Urgent', 'High', 'Medium', 'Low')]
+    STATUS = [(s, s) for s in ('Open', 'In progress', 'Blocked', 'Waiting', 'Monitoring', 'Scheduled', 'Complete', 'Closed')]
+    organization = models.ForeignKey(Organization, on_delete=models.PROTECT)
+    portfolio_owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    external_id = models.CharField(max_length=32)
+    business = models.CharField(max_length=24, choices=BUSINESS)
+    title = models.CharField(max_length=250)
+    priority = models.CharField(max_length=12, choices=PRIORITY)
+    status = models.CharField(max_length=20, choices=STATUS)
+    proposed_owner = models.CharField(max_length=250, blank=True)
+    execution_route = models.CharField(max_length=250, blank=True)
+    next_due = models.DateField(null=True, blank=True)
+    date_basis = models.CharField(max_length=250, blank=True)
+    evidence_level = models.CharField(max_length=250, blank=True)
+    latest_position = models.TextField(blank=True)
+    next_action = models.TextField(blank=True)
+    blocker = models.TextField(blank=True)
+    source_reference = models.TextField(blank=True)
+    finance = models.JSONField(default=list, blank=True)
+    diary = models.JSONField(default=list, blank=True)
+    tender = models.ForeignKey(Tender, on_delete=models.SET_NULL, null=True, blank=True)
+    lead = models.ForeignKey(Lead, on_delete=models.SET_NULL, null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['organization', 'portfolio_owner', 'external_id'], name='unique_private_workstream')]

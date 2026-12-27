@@ -1,0 +1,12 @@
+{% extends 'core/base.html' %}
+{% block title %}{{ item.external_id }} · Softkom Operations{% endblock %}
+{% block content %}
+<nav><a href="{% url 'workstreams' slug %}">Project management</a></nav>
+<h1>{{ item.external_id }} · {{ item.title }}</h1>
+{% if item.tender %}<p><a href="{% url 'module-edit' slug 'tenders' item.tender.pk %}">Related tender record: {{ item.tender.title }}</a></p>{% endif %}
+{% if item.lead %}<p><a href="{% url 'module-edit' slug 'leads' item.lead.pk %}">Related sales lead: {{ item.lead.name }}</a></p>{% endif %}
+<section class="card"><h2>Workstream details</h2><form method="post">{% csrf_token %}{{ form.as_p }}<button>Save changes</button></form></section>
+<section class="card table-scroll"><h2>Revenue potential and cash context</h2><p class="muted">Amounts are source estimates, targets, costs or quotes—not necessarily secured or received. Never sum unlike currencies or financial stages.</p>
+<table><thead><tr><th>Item</th><th>Type</th><th>Currency</th><th>Low</th><th>High</th><th>Qualification</th><th>Source</th></tr></thead><tbody>{% for r in item.finance %}<tr><td>{{ r.item }}</td><td>{{ r.amount_type }}</td><td>{{ r.currency }}</td><td>{{ r.low }}</td><td>{{ r.high }}</td><td>{{ r.qualification }}</td><td>{{ r.source }}</td></tr>{% empty %}<tr><td colspan="7">No amount established.</td></tr>{% endfor %}</tbody></table></section>
+<section class="card"><h2>Diary milestones (SAST)</h2><ul class="rows">{% for d in item.diary %}<li><strong>{{ d.date }} · {{ d.time }} · {{ d.event }}</strong><p>{{ d.status }} — {{ d.qualification }}</p></li>{% empty %}<li>No calendar milestone in the imported snapshot.</li>{% endfor %}</ul></section>
+{% endblock %}
